@@ -125,12 +125,15 @@ class Cell:
 
     # ----- the gripper
     def gripper_state(self) -> dict:
+        """The gripper's latest state: width (m), busy, grip_detected, stamp, ..."""
         return self._call("gripper_state")
 
     def gripper_open(self) -> str:
+        """Opens the gripper fully; returns once it has stopped."""
         return self._call("gripper_open")
 
     def gripper_close(self) -> str:
+        """Closes the gripper (on a part, or fully); returns once it has stopped."""
         return self._call("gripper_close")
 
     def gripper_move(self, width: float, force: float) -> dict:
@@ -138,6 +141,7 @@ class Cell:
         return self._call("gripper_move", width=float(width), force=float(force))
 
     def gripper_stop(self) -> str:
+        """Stops the gripper where it is."""
         return self._call("gripper_stop")
 
     # ----- the cameras

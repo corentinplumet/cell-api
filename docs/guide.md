@@ -1,0 +1,120 @@
+# Guide
+
+Each cell's robot, gripper and cameras answer your Python program on your laptop, over the event's Wi-Fi. No ROS on
+your laptop: `cell_api` talks to the cell's **gateway** (a program on the cell's own computer), which drives the robot
+for you. The same calls work on every robot; what each one can do is in its `capabilities()`.
+
+!!! warning "Safety first"
+    Someone at the cell's emergency stop, the first time and every time your program moves the arm in a new way.
+    Start slow (`speed=0.1`), with small moves. `stop()` stops the arm at any time.
+
+## Install
+
+Python 3.10 or newer, on your laptop:
+
+```bash
+pip install "cell-api @ git+https://github.com/corentinplumet/cell-api"            # or, for images as arrays:
+pip install "cell-api[images] @ git+https://github.com/corentinplumet/cell-api"    # + numpy and opencv-python
+```
+
+## Connect
+
+The organisers give your team two things: **the cell's address** and **your team's token** (only your cell answers
+it).
+
+```python
+from cell_api import Cell, CellError
+
+cell = Cell("10.0.0.20", "<your team's token>")
+caps = cell.capabilities()
+print(caps["robot"], caps["joint_names"], caps["commands"])
+print(cell.state()["position"])
+```
+
+Then run the first program, [`examples/first_steps.py`](https://github.com/corentinplumet/cell-api/blob/main/examples/first_steps.py):
+it prints what the cell says, moves one joint 5° and back after you type `go`, opens and closes the gripper, and
+saves an image.
+
+```bash
+python examples/first_steps.py --host 10.0.0.20 --token <your team's token>
+```
+
+## Conventions
+
+- **Units**: SI everywhere: radians, metres, seconds, newtons. Joint speeds in rad/s, tool speeds in m/s.
+- **Joints**: every joint list is in `capabilities()["joint_names"]` order (6 on a UR, 7 on a KUKA iiwa).
+- **Poses**: `[x, y, z, qx, qy, qz, qw]`, metres and a unit quaternion (x, y, z, w), in the robot's base frame.
+- **Nothing measured** is `NaN` (`math.isnan`), never a made-up value; a joint without limits has `-inf` / `inf`.
+- **Time**: `stamp` is the cell's own clock (seconds); `age_s` is how old the sample was when the cell answered.
+
+## The calls
+
+| Call | What | Returns |
+| --- | --- | --- |
+| `capabilities()` | what this robot and cell can do: `robot`, `joint_names`, `joint_min` / `joint_max` (rad), `joint_velocity_max`, `commands` (the robot calls it takes), `outputs` (for `set_output`), `measured` (the state's fields it measures), `state_rate_hz` | dict |
+| `state()` | the latest sample: `position`, `velocity` (rad, rad/s), `effort` (Nm), `tcp_pose`, `tcp_twist`, `wrench`, `mode` (`"ready"`, `"disabled"`, `"freedrive"`, `"paused"`, `"protective_stop"`, `"emergency_stop"`, `"error"`, `"unknown"`), `moving`, `speed_scaling`, `digital_in` / `digital_out` (bit i = i/o i), `extras`, `stamp`, `age_s` | dict |
+| `move_j(joints, speed=0, acceleration=0)` | to these joint positions (rad), linear in joint space; `speed` in rad/s (0: the cell's default) | the cell's message, once the arm has stopped |
+| `move_l(pose, speed=0, acceleration=0)` | the tool in a straight line to `pose`; `speed` in m/s | message |
+| `move_c(via, pose, speed=0, acceleration=0)` | the tool along the arc from here through `via` to `pose` | message |
+| `stop()` | stops the arm; a move running ends with a `CellError` ("stopped ...") | message |
+| `enable(on=True)` | power and brakes on (or off) | message |
+| `recover()` | clears a protective stop; never an emergency stop: that is the people at the cell's | message |
+| `freedrive(on)` | the arm guided by hand (`True`), or holding again (`False`) | message |
+| `set_output(name, value)` | one of the cell's digital outputs (`capabilities()["outputs"]`) on or off | message |
+| `gripper_state()` | `width` (m), `busy`, `grip_detected`, ... | dict |
+| `gripper_open()`, `gripper_close()`, `gripper_stop()` | | message |
+| `gripper_move(width, force)` | to `width` (m) with at most `force` (N) | `{"width", "holding", "reached_goal"}` |
+| `image(camera)` | the camera's latest full-resolution frame (`"cam1"`, ...) | JPEG bytes |
+| `image_array(camera)` | the same as a BGR array (needs `cell-api[images]`) | numpy array |
+
+A robot call the robot doesn't support is refused with the reason: check `capabilities()["commands"]` first. A KUKA
+iiwa, for instance, takes `move_j`, `stop` and `recover` only, and each of its moves waits for the operator to hold its
+enabling switch. The gripper and image calls work when the cell has a gripper and cameras; otherwise they are refused
+with the reason too.
+
+Every call, its arguments and what it raises: the [reference](reference.md).
+
+## When something goes wrong
+
+Every refusal or failure raises **`CellError`** with the cell's reason. A refusal (a check before anything is sent)
+moved nothing; a failure says what happened (stopped, short of the target, ...):
+
+```python
+try:
+    cell.move_l([0.30, 0.10, 0.20, 0.0, 1.0, 0.0, 0.0], speed=0.05)
+except CellError as e:
+    print("not done:", e)   # e.g. "target: z -0.050 m outside 0.000 .. 0.600 m (the cell's workspace)"
+```
+
+- **A move blocks** until the arm has stopped (or failed). `stop()` from another thread works meanwhile:
+
+    ```python
+    import threading
+    threading.Timer(2.0, cell.stop).start()   # stop it after 2 s
+    cell.move_j(far_away, speed=0.1)          # raises CellError "stopped ..."
+    ```
+
+    With Ctrl-C, stop the arm yourself: `except KeyboardInterrupt: cell.stop()`.
+
+- **A cell it can't reach** within 3 s (`connect_timeout_s`) gets nothing: `Unreachable` ("nothing sent"), so a move
+  never runs later, when the cell comes back.
+- **No answer**: a quick call (`state()`, `image()`, `stop()`, ...) in `timeout_s` (30 s), a move, a gripper motion
+  or `enable()` in `move_timeout_s` (600 s), raises `NoAnswer` (a `CellError`): `Cell(..., timeout_s=5)` gives
+  quicker errors without cutting moves short. A move or gripper motion left unanswered is **stopped** first, so the
+  arm never goes on unseen.
+- **The cell's limits**: a speed above the cell's limit is refused; a joint move ending outside the cell's joint
+  ranges is refused; where the cell has a workspace box, a target outside it (and a linear move leaving it) is
+  refused. A joint move's path isn't a straight line, so only its end is checked: keep joint moves to regions you
+  know are clear.
+
+| The message | What to do |
+| --- | --- |
+| `the cell at <address>:5560 isn't reachable: nothing sent` | the address, your laptop on the event's Wi-Fi, the cell started |
+| `no answer from the cell at <address>:5560 in ... s` | the cell is reachable but didn't answer: ask the organisers |
+| `wrong token` | your team's token, for this cell |
+| `no robot node running` / `no robot state yet` | the cell's robot side isn't up: ask the organisers |
+| `the robot node doesn't offer ...` | the cell was started without the teams' commands: ask the organisers |
+| `... went away during ...` | the robot (or gripper) side restarted during your move: check the arm, then try again |
+| `no gripper node on this cell` | this cell has no gripper, or the robot drives it (`gripper_*` then not available yet) |
+| `<command> needs ...`, `... must be ...` | the call's arguments (see the table above) |
+| `busy: ...` | 32 commands of yours are already running: wait for them |
