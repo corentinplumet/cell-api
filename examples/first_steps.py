@@ -1,4 +1,4 @@
-"""A team's first program: the cell from your laptop, through its gateway (docs/api.md).
+"""A team's first program: the cell from your laptop, through its gateway (https://cell-api.readthedocs.io).
 
 Prints the robot's capabilities and state; after you type "go", moves ONE joint a few degrees and back, slowly; opens
 and closes the gripper (if the cell has one); saves one camera image. Ctrl-C during a move stops the arm.
@@ -25,7 +25,7 @@ def degrees(values) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--host", required=True, help="the cell's address (its Jetson's Wi-Fi address)"
+        "--host", required=True, help="the cell's address (the organisers give it to your team)"
     )
     parser.add_argument("--token", required=True, help="your team's token")
     parser.add_argument("--port", type=int, default=PORT)

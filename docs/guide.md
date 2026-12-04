@@ -13,9 +13,13 @@ for you. The same calls work on every robot; what each one can do is in its `cap
 Python 3.10 or newer, on your laptop:
 
 ```bash
-pip install "cell-api @ git+https://github.com/corentinplumet/cell-api"            # or, for images as arrays:
-pip install "cell-api[images] @ git+https://github.com/corentinplumet/cell-api"    # + numpy and opencv-python
+pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.1.1.zip"
+# or, for images as arrays (+ numpy and opencv-python):
+pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.1.1.zip"
 ```
+
+This is the version the cells run (0.1.1). When the organisers announce a new one, run the same command with its
+number: pip replaces the old one. No git needed.
 
 ## Connect
 
@@ -33,7 +37,7 @@ print(cell.state()["position"])
 
 Then run the first program, [`examples/first_steps.py`](https://github.com/corentinplumet/cell-api/blob/main/examples/first_steps.py):
 it prints what the cell says, moves one joint 5° and back after you type `go`, opens and closes the gripper, and
-saves an image.
+saves an image. It isn't installed by pip: download it ([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.1.1/examples/first_steps.py)) or clone the repository.
 
 ```bash
 python examples/first_steps.py --host 10.0.0.20 --token <your team's token>

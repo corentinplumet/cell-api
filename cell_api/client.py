@@ -1,5 +1,5 @@
 """The teams' client: a hackathon cell's robot, gripper and cameras from a laptop, through the cell's gateway
-(docs/api.md).
+(https://cell-api.readthedocs.io).
 
     from cell_api import Cell
 
@@ -153,13 +153,15 @@ class Cell:
         return frames[1]
 
     def image_array(self, camera: str):
-        """image() as a BGR array (OpenCV's order; needs numpy and opencv-python: pip install "cell_api[images]")."""
+        """image() as a BGR array (OpenCV's order; needs numpy and opencv-python: the
+        client's images extra, the guide's Install)."""
         try:
             import cv2
             import numpy as np
         except ImportError as e:
             raise ImportError(
-                f'image_array needs numpy and opencv-python: pip install "cell_api[images]" ({e})'
+                f"image_array needs numpy and opencv-python: the client's images extra (https://cell-api.readthedocs.io/en/latest/guide/#install; "
+                f"{e})"
             ) from None
         return cv2.imdecode(np.frombuffer(self.image(camera), np.uint8), cv2.IMREAD_COLOR)
 

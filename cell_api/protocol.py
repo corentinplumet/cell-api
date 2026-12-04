@@ -1,4 +1,4 @@
-"""The wire protocol between the teams' client (cell_api.Cell) and the cell's gateway (cell_gateway, on the Jetson).
+"""The wire protocol between the teams' client (cell_api.Cell) and the cell's gateway (on the cell's own computer).
 
 One request, one reply, over ZeroMQ (the client's REQ socket, the gateway's ROUTER), JSON in UTF-8:
 
@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import math
 
-PORT = 5560  # the gateway's, unless the cell's cell.yaml says otherwise (gateway.port)
+PORT = 5560  # the gateway's (the organisers say so if a cell's gateway uses another)
 POSE = "[x, y, z, qx, qy, qz, qw]"
 
 # each command's required arguments, then its optional ones

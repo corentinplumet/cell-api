@@ -1,4 +1,4 @@
-"""cell_api/examples/first_steps.py, a team's first program, against the fake gateway (no ROS)."""
+"""examples/first_steps.py, a team's first program, against the fake gateway (no ROS)."""
 
 import math
 import sys
