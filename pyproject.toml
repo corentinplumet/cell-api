@@ -1,0 +1,29 @@
+[project]
+name = "cell-api"
+version = "0.1.0"
+description = "A hackathon cell's robot, gripper and cameras from a laptop, through the cell's gateway"
+readme = "README.md"
+# the teams' laptops: any Python from 3.10 (no ROS needed)
+requires-python = ">=3.10"
+dependencies = ["pyzmq>=25"]
+
+[project.optional-dependencies]
+# Cell.image_array(): the image as a BGR array
+images = ["numpy", "opencv-python"]
+
+[project.urls]
+Documentation = "https://cell-api.readthedocs.io"
+Source = "https://github.com/corentinplumet/cell-api"
+
+[dependency-groups]
+dev = ["pytest>=8", "numpy", "opencv-python"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cell_api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

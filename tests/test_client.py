@@ -1,0 +1,119 @@
+"""cell_api.Cell, the teams' client, against a fake gateway: a ZeroMQ ROUTER in a thread answering canned replies
+(no ROS)."""
+
+import socket
+import threading
+import time
+
+import pytest
+
+zmq = pytest.importorskip("zmq")
+
+from cell_api.protocol import reply  # noqa: E402
+
+from cell_api import Cell, CellError, NoAnswer  # noqa: E402
+from conftest import TOKEN, FakeGateway  # noqa: E402
+
+
+def test_move_j_returns_the_result_message(gateway):
+    gateway.replies["move_j"] = (0.0, [reply("target reached")])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port)
+    assert cell.move_j((0.1, 0.2), speed=0.3) == "target reached"
+    assert gateway.requests == [
+        (TOKEN, "move_j", {"joints": [0.1, 0.2], "speed": 0.3, "acceleration": 0.0})
+    ]
+
+
+def test_a_refusal_raises_with_the_reason(gateway):
+    gateway.replies["move_j"] = (0.0, [reply(error="the UR has 6 joints")])
+    with pytest.raises(CellError, match="the UR has 6 joints"):
+        Cell("127.0.0.1", TOKEN, port=gateway.port).move_j([0.0] * 7)
+
+
+def test_stop_from_another_thread_during_a_move(gateway):
+    gateway.replies["move_j"] = (1.0, [reply("target reached")])
+    gateway.replies["stop"] = (0.0, [reply("stopped")])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port)
+    moved: list[str] = []
+    mover = threading.Thread(target=lambda: moved.append(cell.move_j([0.1, 0.2])))
+    mover.start()
+    end = time.monotonic() + 2.0
+    while not gateway.requests and time.monotonic() < end:
+        time.sleep(0.01)
+    asked = time.monotonic()
+    assert cell.stop() == "stopped"
+    assert time.monotonic() - asked < 0.5 and mover.is_alive()
+    mover.join(timeout=3.0)
+    assert moved == ["target reached"]
+
+
+def test_a_silent_gateway_times_out_with_a_clear_error(gateway):
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port, timeout_s=0.5)
+    started = time.monotonic()
+    with pytest.raises(
+        CellError, match=f"no answer from the cell at 127.0.0.1:{gateway.port} in 0.5 s"
+    ):
+        cell.state()
+    assert time.monotonic() - started < 1.5
+    gateway.replies["state"] = (0.0, [reply({"position": [0.1]})])
+    assert cell.state() == {"position": [0.1]}  # the next call, on a new socket, is answered
+
+
+def test_a_move_left_unanswered_is_stopped(gateway):
+    """The arm never goes on unseen: a move the cell doesn't answer in time is stopped, and the error says so."""
+    gateway.replies["stop"] = (0.0, [reply("stopped")])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port, move_timeout_s=0.5)
+    with pytest.raises(CellError, match=r"no answer .* in 0\.5 s: stop sent \(stopped\)"):
+        cell.move_l([0.3, 0.0, 0.2, 0.0, 1.0, 0.0, 0.0])
+    assert [r[1] for r in gateway.requests] == ["move_l", "stop"]
+    del gateway.replies["stop"]
+    with pytest.raises(CellError, match="stop unanswered too: the arm may still be moving"):
+        cell.move_j([0.1])
+
+
+def test_moves_wait_longer_than_quick_calls(gateway):
+    """A move takes as long as the arm needs: timeout_s, lowered for quick errors, never stops a healthy move."""
+    gateway.replies["move_j"] = (1.0, [reply("target reached")])
+    gateway.replies["gripper_close"] = (1.0, [reply("holding a part")])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port, timeout_s=0.5, move_timeout_s=3.0)
+    assert cell.move_j([0.1]) == "target reached"
+    assert cell.gripper_close() == "holding a part"
+    assert [r[1] for r in gateway.requests] == ["move_j", "gripper_close"]  # nothing stopped
+    with pytest.raises(NoAnswer, match=r"in 0\.5 s"):
+        cell.state()
+
+
+def test_an_unreachable_cell_gets_nothing_sent():
+    """A move sent while the cell is unreachable never runs later, when the cell comes back (people may be at the
+    arm by then): it isn't sent at all."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    cell = Cell("127.0.0.1", TOKEN, port=port, connect_timeout_s=0.5, move_timeout_s=3.0)
+    back: list[FakeGateway] = []
+    threading.Timer(1.0, lambda: back.append(FakeGateway(port))).start()
+    started = time.monotonic()
+    with pytest.raises(
+        NoAnswer, match=f"the cell at 127.0.0.1:{port} isn't reachable: nothing sent"
+    ):
+        cell.move_j([0.1])
+    assert time.monotonic() - started < 1.0
+    time.sleep(2.0)  # the cell is back
+    assert back and back[0].requests == []
+    back[0].close()
+
+
+def test_an_image_and_its_array(gateway):
+    cv2 = pytest.importorskip("cv2")
+    np = pytest.importorskip("numpy")
+    ok, jpeg = cv2.imencode(".jpg", np.full((6, 8, 3), 128, np.uint8))
+    info = {"camera": "cam1", "width": 8, "height": 6, "stamp": 100.5}
+    gateway.replies["image"] = (0.0, [reply(info), jpeg.tobytes()])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port)
+    assert cell.image("cam1") == jpeg.tobytes()
+    assert cell.image_array("cam1").shape == (6, 8, 3)
+    assert gateway.requests[-1] == (TOKEN, "image", {"camera": "cam1"})
+
+
+def test_the_token_is_never_shown():
+    assert TOKEN not in repr(Cell("10.0.0.20", TOKEN))
