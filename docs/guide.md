@@ -148,7 +148,7 @@ print(cell.record_status())
 - **The cameras stay at their dataset size** (640 x 480 unless the organisers say otherwise) after an episode, so the
   next one starts at once and a policy sees the same frames: `image()` returns that size from then on.
 
-A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0rc1/examples/record_freedrive.py)
+A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0rc2/examples/record_freedrive.py)
 (freedrive on, Enter to start, Enter to stop and keep, `d` to discard). Someone at the emergency stop.
 
 ## When something goes wrong

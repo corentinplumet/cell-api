@@ -16,7 +16,7 @@ import sys
 
 from cell_api import PORT, Cell, CellError
 
-INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0rc1.zip"'
+INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0rc2.zip"'
 
 
 def upload_line(status: dict) -> str:
@@ -47,27 +47,45 @@ def main(argv=None) -> int:
 
     cell = Cell(args.host, args.token, port=args.port)
     print(cell.freedrive(True))
-    recording = False
+    # record_start sent: the cell may be recording, even if Ctrl-C came before its answer
+    started = False
     try:
         input("hold the arm; Enter starts the recording: ")
+        started = True
         try:
             episode = cell.record_start(args.task)
         except CellError as e:
+            started = False
             print(f"not recording: {e}")
+            if "already recording" in str(e):
+                answer = input("d then Enter discards that episode, Enter keeps it: ")
+                stop(cell, keep=answer.strip().lower() != "d")
             return 1
-        recording = True
         print(f"recording {episode}: guide the arm")
         keep = input("Enter: stop and keep; d then Enter: stop and discard: ").strip().lower() != "d"
-        print(cell.record_stop(keep=keep))
-        recording = False
+        started = False
+        if not stop(cell, keep):
+            return 1
     except KeyboardInterrupt:
-        if recording:
-            print("\ninterrupted:", cell.record_stop(keep=False))
+        if started:
+            print("\ninterrupted: the episode is discarded")
+            stop(cell, keep=False)
         return 1
     finally:
         print(cell.freedrive(False))
     print(upload_line(cell.record_status()))
     return 0
+
+
+def stop(cell: Cell, keep: bool) -> bool:
+    """record_stop, the cell's answer printed, its refusal too (the episode ended by itself meanwhile, at the cell's
+    limit; nothing recording): True when it ended an episode."""
+    try:
+        print(cell.record_stop(keep=keep))
+        return True
+    except CellError as e:
+        print(f"record_stop: {e}")
+        return False
 
 
 if __name__ == "__main__":

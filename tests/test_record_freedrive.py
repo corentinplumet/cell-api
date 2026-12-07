@@ -76,6 +76,43 @@ def test_a_refused_start_turns_freedrive_off(cell, monkeypatch, capsys):
     assert "cam2: 6 fps" in capsys.readouterr().out
 
 
+def test_ctrl_c_while_the_start_runs_discards_what_it_started(cell, monkeypatch, capsys):
+    """Ctrl-C during record_start (the cameras switching: seconds): the cell may start it all the same. It is
+    discarded, never left recording the arm idle up to the cell's limit."""
+    started = record_freedrive.Cell.record_start
+
+    def interrupted(self, task):
+        started(self, task)  # the cell started it ...
+        raise KeyboardInterrupt  # ... the person pressed Ctrl-C before the answer
+
+    monkeypatch.setattr(record_freedrive.Cell, "record_start", interrupted)
+    assert run(cell, monkeypatch, [""]) == 1
+    commands = [(c, a) for _, c, a in cell.requests]
+    assert commands[-2:] == [("record_stop", {"keep": False}), ("freedrive", {"on": False})]
+
+
+def test_a_stop_the_cell_refuses_is_said_without_a_traceback(cell, monkeypatch, capsys):
+    """The episode ended by itself meanwhile (the cell's limit), or the start never happened: the cell's reason."""
+    cell.replies["record_stop"] = (0.0, [reply(error="not recording")])
+    assert run(cell, monkeypatch, ["", KeyboardInterrupt()]) == 1
+    assert "not recording" in capsys.readouterr().out
+    assert cell.requests[-1][1:] == ("freedrive", {"on": False})
+    assert run(cell, monkeypatch, ["", ""]) == 1  # Enter: stop and keep, refused
+    assert cell.requests[-1][1:] == ("freedrive", {"on": False})
+
+
+def test_an_episode_already_recording_can_be_discarded(cell, monkeypatch, capsys):
+    """A recording left running (another program, an earlier run): said, and d then Enter discards it."""
+    cell.replies["record_start"] = (
+        0.0,
+        [reply(error=f"already recording {EPISODE} (record_stop first)")],
+    )
+    assert run(cell, monkeypatch, ["", "d"]) == 1
+    assert (TOKEN, "record_stop", {"keep": False}) in cell.requests
+    assert cell.requests[-1][1:] == ("freedrive", {"on": False})
+    assert f"already recording {EPISODE}" in capsys.readouterr().out
+
+
 def test_an_old_client_gets_a_clear_message_and_nothing_is_sent(gateway, monkeypatch, capsys):
     monkeypatch.delattr(record_freedrive.Cell, "record_start")
     assert run(gateway, monkeypatch, []) == 1
