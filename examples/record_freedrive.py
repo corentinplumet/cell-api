@@ -16,7 +16,27 @@ import sys
 
 from cell_api import PORT, Cell, CellError
 
-INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0rc2.zip"'
+INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0rc3.zip"'
+
+
+def drop_typed_ahead() -> None:
+    """Keys typed while the start ran (an Enter pressed again during its few seconds) are dropped: they never stop
+    the episode the moment it begins."""
+    try:
+        import termios
+    except ImportError:  # Windows
+        try:
+            import msvcrt
+        except ImportError:
+            return
+        while msvcrt.kbhit():
+            msvcrt.getwch()
+        return
+    if sys.stdin.isatty():
+        try:
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
+        except termios.error:
+            pass
 
 
 def upload_line(status: dict) -> str:
@@ -52,6 +72,7 @@ def main(argv=None) -> int:
     try:
         input("hold the arm; Enter starts the recording: ")
         started = True
+        print("starting: the cameras switch to their dataset mode, a few seconds ...")
         try:
             episode = cell.record_start(args.task)
         except CellError as e:
@@ -62,6 +83,7 @@ def main(argv=None) -> int:
                 stop(cell, keep=answer.strip().lower() != "d")
             return 1
         print(f"recording {episode}: guide the arm")
+        drop_typed_ahead()
         keep = input("Enter: stop and keep; d then Enter: stop and discard: ").strip().lower() != "d"
         started = False
         if not stop(cell, keep):

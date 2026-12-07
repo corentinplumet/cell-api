@@ -1,6 +1,6 @@
 [project]
 name = "cell-api"
-version = "0.3.0rc2"
+version = "0.3.0rc3"
 description = "A hackathon cell's robot, gripper and cameras from a laptop, through the cell's gateway"
 readme = "README.md"
 # the teams' laptops: any Python from 3.10 (no ROS needed)

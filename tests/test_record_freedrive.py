@@ -113,6 +113,31 @@ def test_an_episode_already_recording_can_be_discarded(cell, monkeypatch, capsys
     assert f"already recording {EPISODE}" in capsys.readouterr().out
 
 
+def test_keys_typed_while_the_start_runs_never_stop_the_episode(cell, monkeypatch, capsys):
+    """The start takes a few seconds (the cameras switch): an Enter pressed again meanwhile is dropped before the
+    stop's question, never read as "stop and keep" (a cell, 2026-12-07: an episode stopped 0.1 s after its start)."""
+    events: list[str] = []
+    monkeypatch.setattr(record_freedrive, "drop_typed_ahead", lambda: events.append("dropped"))
+    started = record_freedrive.Cell.record_start
+    monkeypatch.setattr(
+        record_freedrive.Cell,
+        "record_start",
+        lambda self, task: events.append("record_start") or started(self, task),
+    )
+    answers = iter(["", ""])
+
+    def typing(prompt=""):
+        events.append("asked: " + prompt.split(";")[0].split(":")[0])
+        return next(answers)
+
+    monkeypatch.setattr("builtins.input", typing)
+    argv = ["--host", "127.0.0.1", "--token", TOKEN, "--port", str(cell.port), "--task", "pick"]
+    assert record_freedrive.main(argv) == 0
+    assert events == ["asked: hold the arm", "record_start", "dropped", "asked: Enter"]
+    out = capsys.readouterr().out
+    assert out.index("starting") < out.index(f"recording {EPISODE}")
+
+
 def test_an_old_client_gets_a_clear_message_and_nothing_is_sent(gateway, monkeypatch, capsys):
     monkeypatch.delattr(record_freedrive.Cell, "record_start")
     assert run(gateway, monkeypatch, []) == 1
