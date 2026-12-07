@@ -12,12 +12,14 @@ Someone at the cell's emergency stop, the first time and every time a program mo
 """
 
 import argparse
+import importlib.metadata
 import math
 import sys
 import time
 
 from cell_api import PORT, Cell, CellError
 
+INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.2.0.zip"'
 MAX_AMPLITUDE_DEG = 10.0
 EVERY_S = 0.1  # a batch every 0.1 s ...
 POINTS, SPACING_S = (
@@ -57,6 +59,13 @@ def main(argv=None) -> int:
         help="how long (rounded up to whole waves)",
     )
     args = parser.parse_args(argv)
+    if not hasattr(Cell, "servo_start"):  # a client from before the servo
+        try:
+            installed = importlib.metadata.version("cell-api")
+        except importlib.metadata.PackageNotFoundError:
+            installed = "unknown"
+        print(f"servo_wave.py needs cell-api 0.2.0 or later (installed: {installed}): {INSTALL}")
+        return 1
     if not 0 < args.amplitude_deg <= MAX_AMPLITUDE_DEG or args.period_s < 2.0:
         print(f"refused: 0 < --amplitude-deg <= {MAX_AMPLITUDE_DEG:g}, --period-s >= 2")
         return 2

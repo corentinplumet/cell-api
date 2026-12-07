@@ -82,3 +82,12 @@ def test_the_wave_starts_from_where_the_arm_is_once_the_servo_runs(
                 abs(q[1] - 0.5) <= math.radians(10) + 1e-12
             )  # the wave around the arm's pose now
     assert commands[-1] == "servo_stop"
+
+
+def test_an_old_client_gets_a_clear_message_and_nothing_is_sent(gateway, monkeypatch, capsys):
+    """A laptop with a client from before the servo: the example says what to install, never a traceback."""
+    monkeypatch.delattr(servo_wave.Cell, "servo_start")
+    argv = ["--host", "127.0.0.1", "--token", TOKEN, "--port", str(gateway.port)]
+    assert servo_wave.main(argv) == 1
+    assert "needs cell-api 0.2.0 or later" in capsys.readouterr().out
+    assert gateway.requests == []

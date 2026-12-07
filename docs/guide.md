@@ -13,12 +13,12 @@ for you. The same calls work on every robot; what each one can do is in its `cap
 Python 3.10 or newer, on your laptop:
 
 ```bash
-pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.1.1.zip"
+pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.2.0.zip"
 # or, for images as arrays (+ numpy and opencv-python):
-pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.1.1.zip"
+pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.2.0.zip"
 ```
 
-This is the version the cells run (0.1.1). When the organisers announce a new one, run the same command with its
+This is the version the cells run (0.2.0). When the organisers announce a new one, run the same command with its
 number: pip replaces the old one. No git needed.
 
 ## Connect
@@ -37,7 +37,7 @@ print(cell.state()["position"])
 
 Then run the first program, [`examples/first_steps.py`](https://github.com/corentinplumet/cell-api/blob/main/examples/first_steps.py):
 it prints what the cell says, moves one joint 5° and back after you type `go`, opens and closes the gripper, and
-saves an image. It isn't installed by pip: download it ([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.1.1/examples/first_steps.py)) or clone the repository.
+saves an image. It isn't installed by pip: download it ([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.2.0/examples/first_steps.py)) or clone the repository.
 
 ```bash
 python examples/first_steps.py --host 10.0.0.20 --token <your team's token>
@@ -70,6 +70,7 @@ python examples/first_steps.py --host 10.0.0.20 --token <your team's token>
 | `gripper_move(width, force)` | to `width` (m) with at most `force` (N) | `{"width", "holding", "reached_goal"}` |
 | `image(camera)` | the camera's latest full-resolution frame (`"cam1"`, ...) | JPEG bytes |
 | `image_array(camera)` | the same as a BGR array (needs `cell-api[images]`) | numpy array |
+| `servo_start()`, `servo(times, positions)`, `servo_stop()` | the arm following batches of timed joint targets: [the servo](#the-servo) | message |
 
 A robot call the robot doesn't support is refused with the reason: check `capabilities()["commands"]` first. A KUKA
 iiwa, for instance, takes `move_j`, `stop` and `recover` only, and each of its moves waits for the operator to hold its
@@ -77,6 +78,46 @@ enabling switch. The gripper and image calls work when the cell has a gripper an
 with the reason too.
 
 Every call, its arguments and what it raises: the [reference](reference.md).
+
+## The servo
+
+`move_j` and the other moves are one planned motion each, waited for. A policy (a model choosing the next motion from
+the cameras) or a teleoperation device drives the arm differently: with **batches of timed targets**, "in 0.05 s be
+here, in 0.10 s there...", each new batch replacing the rest of the last, the arm following smoothly. That is the
+servo:
+
+```python
+import math, time
+
+cell.servo_start()                                    # the arm held where it is
+start = cell.state()["position"]
+times = [0.05 * (k + 1) for k in range(20)]           # the next second, 20 points
+began = time.monotonic()
+while (now := time.monotonic() - began) < 10.0:
+    wave = [list(start) for _ in times]               # the last joint waving +-5 deg, one wave per 5 s
+    for t, q in zip(times, wave):
+        q[-1] += math.radians(5) * math.sin(2 * math.pi * (now + t) / 5.0)
+    cell.servo(times, wave)                           # a new batch every 0.1 s
+    time.sleep(0.1)
+cell.servo_stop()                                     # the arm stops where it is
+```
+
+- **A batch**: `times` in seconds from when it reaches the cell (increasing, at most 3 s ahead, at most 1000 of them),
+  `positions` one joint list per time (rad, `capabilities()["joint_names"]` order), inside the joint ranges. After its
+  last point the arm holds there.
+- **The cell keeps it safe**: at most 0.5 rad/s per joint, a capped acceleration, and its target never more than
+  0.1 rad from where the arm is (an arm slowed by the pendant's speed slider waits for it: the batches still play in
+  real time). A batch it refuses raises `CellError` with the reason; the last one runs on.
+- **It ends** with `servo_stop()`, `stop()`, an e-stop or protective stop, and **by itself 1 s after the last batch ran
+  out** (or 1 s after `servo_start()` with no batch): your program stopped, crashed or lost the cell, the arm stops. While
+  it runs, moves and freedrive are refused.
+- **Timing**: the cell follows the targets at its own rate (`capabilities()["servo_rate_hz"]`: 125 Hz on a UR); the
+  arm is about 0.1 s behind them (the robot's smoothing). Send the next batch before the last one runs out.
+- **Not every robot has it**: `"servo" in capabilities()["commands"]` first.
+
+A complete program, with its safety prompt:
+[servo_wave.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.2.0/examples/servo_wave.py). Someone at
+the emergency stop, and small motions first.
 
 ## When something goes wrong
 

@@ -147,12 +147,13 @@ class Cell:
     # ----- the servo: batches of timed joint targets, the arm following them smoothly
     def servo_start(self) -> str:
         """Starts the servo: the arm held where it is until the first batch. Moves and freedrive are refused
-        until servo_stop()."""
+        until servo_stop(). Send the first batch within 1 s: without one the cell ends the servo (as when your
+        program stops sending)."""
         return self._call("servo_start")
 
     def servo(self, times, positions) -> str:
         """One batch: the arm at positions[i] (rad, one list per time, in capabilities()["joint_names"] order)
-        times[i] seconds after the batch reaches the cell (increasing, at most 10 s ahead). It replaces the rest
+        times[i] seconds after the batch reaches the cell (increasing, at most 3 s ahead). It replaces the rest
         of the last batch; after its last point the arm holds there. No batch for 1 s after the last one ran
         out: the cell ends the servo. A refused batch raises CellError with the reason (the last one runs on)."""
         return self._call("servo", times=floats(times), positions=[floats(p) for p in positions])
