@@ -68,9 +68,10 @@ python examples/first_steps.py --host 10.0.0.20 --token <your team's token>
 | `gripper_state()` | `width` (m), `busy`, `grip_detected`, ... | dict |
 | `gripper_open()`, `gripper_close()`, `gripper_stop()` | | message |
 | `gripper_move(width, force)` | to `width` (m) with at most `force` (N) | `{"width", "holding", "reached_goal"}` |
-| `image(camera)` | the camera's latest full-resolution frame (`"cam1"`, ...) | JPEG bytes |
+| `image(camera)` | the camera's latest frame (`"cam1"`, ...): full resolution, or the dataset's size once the cell has recorded ([recording](#recording-demonstrations)) | JPEG bytes |
 | `image_array(camera)` | the same as a BGR array (needs `cell-api[images]`) | numpy array |
 | `servo_start()`, `servo(times, positions)`, `servo_stop()` | the arm following batches of timed joint targets: [the servo](#the-servo) | message |
+| `record_start(task)`, `record_stop(keep=True)`, `record_status()` | your demonstrations recorded on the cell and uploaded for your training: [recording](#recording-demonstrations) | the episode's id; message; dict |
 
 A robot call the robot doesn't support is refused with the reason: check `capabilities()["commands"]` first. A KUKA
 iiwa, for instance, takes `move_j`, `stop` and `recover` only, and each of its moves waits for the operator to hold its
@@ -118,6 +119,37 @@ cell.servo_stop()                                     # the arm stops where it i
 A complete program, with its safety prompt:
 [servo_wave.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.2.0/examples/servo_wave.py). Someone at
 the emergency stop, and small motions first.
+
+## Recording demonstrations
+
+The cell records your demonstrations for your team's training: you guide the arm (freedrive, the servo, moves), the
+cell records the robot's state, the gripper's and every camera, and uploads each episode you keep within minutes.
+
+```python
+cell.freedrive(True)                          # guide the arm by hand
+episode = cell.record_start("pick the red cube and put it in the box")
+input("Enter when done: ")
+print(cell.record_stop())                     # kept: uploaded for your team; record_stop(keep=False) deletes it
+cell.freedrive(False)
+print(cell.record_status())
+```
+
+- **`record_start(task)`**: `task` is what the demonstration does, in your words (your dataset's task; at most 1000
+  characters). It answers once the recording runs (a few seconds: the cameras switch to their dataset size and rate),
+  with the episode's id. Refused, with the reason, while an episode records, when a camera is too slow, the robot
+  silent or the cell's disk short.
+- **While it records**: everything the arm does, however it moves. Start when you're ready to move and stop when the
+  task is done: the frames before and after are in the episode too.
+- **`record_stop(keep=True)`**: ends the episode, kept for upload (its id, its length, where it goes); `keep=False`
+  deletes it. An episode stops itself after 10 minutes (kept).
+- **`record_status()`**: `{"recorder": ..., "uploads": ...}`: recording or not (the episode, its task, its seconds so
+  far, the last one ended, the cell's free disk), the episodes waiting for upload, the one uploading, the last ones
+  uploaded, the last upload error.
+- **The cameras stay at their dataset size** (640 x 480 unless the organisers say otherwise) after an episode, so the
+  next one starts at once and a policy sees the same frames: `image()` returns that size from then on.
+
+A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0rc1/examples/record_freedrive.py)
+(freedrive on, Enter to start, Enter to stop and keep, `d` to discard). Someone at the emergency stop.
 
 ## When something goes wrong
 

@@ -32,7 +32,8 @@ STOPS = {
     "gripper_open": "gripper_stop",
     "gripper_close": "gripper_stop",
 }
-LONG = (*STOPS, "enable")  # answered when the arm or the gripper is done: move_timeout_s
+# answered when the arm or the gripper is done, the recording begun or closed: move_timeout_s
+LONG = (*STOPS, "enable", "record_start", "record_stop")
 
 
 class NoAnswer(CellError):
@@ -161,6 +162,24 @@ class Cell:
     def servo_stop(self) -> str:
         """Ends the servo: the arm stops where it is. The answer: how the cell's servo loop kept its timing."""
         return self._call("servo_stop")
+
+    # ----- recording demonstrations: the cell records them and uploads them for your team's training
+    def record_start(self, task: str) -> str:
+        """Starts recording an episode: the robot's state, the gripper's, every camera (at its dataset size and rate),
+        whatever moves the arm (freedrive, the servo, moves). task: what the demonstration does, in your words (the
+        dataset's task; at most 1000 characters). Answers once the recording runs: the episode's id. Refused, with
+        the reason, while an episode records, when a camera is too slow or the cell's disk short."""
+        return self._call("record_start", task=task)
+
+    def record_stop(self, keep: bool = True) -> str:
+        """Ends the episode: kept, it is uploaded for your team (within minutes); keep=False deletes it. The answer:
+        the episode's id, its length, where it goes."""
+        return self._call("record_stop", keep=bool(keep))
+
+    def record_status(self) -> dict:
+        """{"recorder": recording or not (the episode, its task, its seconds so far, the last one ended, the free
+        disk), "uploads": the episodes waiting, the one uploading, the last ones uploaded, the last error}."""
+        return self._call("record_status")
 
     # ----- the cameras
     def image(self, camera: str) -> bytes:

@@ -20,6 +20,7 @@ import math
 PORT = 5560  # the gateway's (the organisers say so if a cell's gateway uses another)
 POSE = "[x, y, z, qx, qy, qz, qw]"
 SERVO_POINTS_MAX = 1000  # times (and joint lists) in one servo batch
+TASK_MAX = 1000  # characters in a recorded demonstration's task
 
 # each command's required arguments, then its optional ones
 COMMANDS: dict[str, tuple[str, ...]] = {
@@ -42,11 +43,15 @@ COMMANDS: dict[str, tuple[str, ...]] = {
     "servo_start": (),
     "servo": ("times", "positions"),
     "servo_stop": (),
+    "record_start": ("task",),
+    "record_stop": (),
+    "record_status": (),
 }
 OPTIONAL: dict[str, tuple[str, ...]] = {
     "move_j": ("speed", "acceleration"),
     "move_l": ("speed", "acceleration"),
     "move_c": ("speed", "acceleration"),
+    "record_stop": ("keep",),
 }
 # what each argument must be
 KINDS = {
@@ -63,6 +68,8 @@ KINDS = {
     "camera": "name",
     "times": "times",
     "positions": "positions",
+    "task": "task",
+    "keep": "bool",
 }
 
 
@@ -146,6 +153,11 @@ def _check(command: str, name: str, value) -> None:
             raise ProtocolError(f"{command}: {name} must be lists of numbers (rad), one per time")
         if not all(math.isfinite(v) for p in value for v in p):
             raise ProtocolError(f"{command}: {name} must be finite (NaN or infinity given)")
+    elif kind == "task":
+        if not (isinstance(value, str) and value.strip()):
+            raise ProtocolError(f"{command}: {name} must be what the demonstration does (text, not empty)")
+        if len(value) > TASK_MAX:
+            raise ProtocolError(f"{command}: {name}: at most {TASK_MAX} characters")
     elif kind == "bool":
         if not isinstance(value, bool):
             raise ProtocolError(f"{command}: {name} must be true or false")

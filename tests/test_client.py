@@ -138,3 +138,34 @@ def test_a_refused_batch_raises_with_the_reason(gateway):
     gateway.replies["servo"] = (0.0, [reply(error="refused: elbow_joint 90.0 deg outside -160.0 .. 0.0 deg")])
     with pytest.raises(CellError, match="elbow_joint 90.0 deg outside"):
         Cell("127.0.0.1", TOKEN, port=gateway.port).servo([0.1], [[0.0] * 6])
+
+
+def test_the_recording_calls_send_their_commands(gateway):
+    status = {"recorder": {"recording": False}, "uploads": {"queue": 1}}
+    gateway.replies["record_start"] = (0.0, [reply("UR3_1-20261207-150405")])
+    gateway.replies["record_stop"] = (0.0, [reply("UR3_1-20261207-150405: 4.2 s, kept")])
+    gateway.replies["record_status"] = (0.0, [reply(status)])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port)
+    assert cell.record_start("pick the red cube") == "UR3_1-20261207-150405"
+    assert cell.record_stop() == "UR3_1-20261207-150405: 4.2 s, kept"
+    cell.record_stop(keep=False)
+    assert cell.record_status() == status
+    assert gateway.requests == [
+        (TOKEN, "record_start", {"task": "pick the red cube"}),
+        (TOKEN, "record_stop", {"keep": True}),
+        (TOKEN, "record_stop", {"keep": False}),
+        (TOKEN, "record_status", {}),
+    ]
+
+
+def test_record_start_waits_as_long_as_a_move(gateway):
+    """The cameras switch to their dataset mode first: longer than a quick call may wait."""
+    gateway.replies["record_start"] = (0.5, [reply("UR3_1-20261207-150405")])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port, timeout_s=0.2, move_timeout_s=5.0)
+    assert cell.record_start("pick") == "UR3_1-20261207-150405"
+
+
+def test_a_refused_recording_raises_with_the_reason(gateway):
+    gateway.replies["record_start"] = (0.0, [reply(error="cam2: 6 fps, its dataset rate 30")])
+    with pytest.raises(CellError, match="cam2: 6 fps"):
+        Cell("127.0.0.1", TOKEN, port=gateway.port).record_start("pick")

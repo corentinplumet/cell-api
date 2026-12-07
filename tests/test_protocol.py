@@ -116,3 +116,28 @@ def test_a_servo_batch_with_wrong_times_or_positions_is_refused():
     ]:
         with pytest.raises(ProtocolError, match=why):
             parse_request(request("tok", "servo", **args))
+
+
+# ----- recording (v0.3.0): record_start (task), record_stop (keep), record_status
+def test_the_recording_commands_parse():
+    task = {"task": "pick the red cube, put it in the box"}
+    assert parse_request(request("tok", "record_start", **task)) == ("tok", "record_start", task)
+    assert parse_request(request("tok", "record_stop")) == ("tok", "record_stop", {})
+    assert parse_request(request("tok", "record_stop", keep=False)) == ("tok", "record_stop", {"keep": False})
+    assert parse_request(request("tok", "record_status")) == ("tok", "record_status", {})
+
+
+def test_a_task_is_text_of_at_most_1000_characters():
+    assert parse_request(request("tok", "record_start", task="x" * 1000))[2] == {"task": "x" * 1000}
+    for task, why in [
+        ("", "task must be what the demonstration does"),
+        ("   ", "task must be what the demonstration does"),
+        (3, "task must be what the demonstration does"),
+        ("x" * 1001, "task: at most 1000 characters"),
+    ]:
+        with pytest.raises(ProtocolError, match=why):
+            parse_request(request("tok", "record_start", task=task))
+    with pytest.raises(ProtocolError, match="record_start needs task"):
+        parse_request(request("tok", "record_start"))
+    with pytest.raises(ProtocolError, match="keep must be true or false"):
+        parse_request(request("tok", "record_stop", keep="yes"))
