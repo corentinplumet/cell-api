@@ -183,7 +183,8 @@ class Cell:
 
     # ----- the cameras
     def image(self, camera: str) -> bytes:
-        """The camera's latest full-resolution frame, as a JPEG."""
+        """The camera's latest frame, as a JPEG: full resolution, or the dataset's size once the cell has recorded
+        (the guide's Recording demonstrations)."""
         frames = self._exchange("image", camera=camera)
         if len(frames) < 2:
             raise CellError(f"image: the cell's answer has no JPEG for {camera}")

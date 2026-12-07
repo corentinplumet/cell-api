@@ -19,7 +19,7 @@ import time
 
 from cell_api import PORT, Cell, CellError
 
-INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.2.0.zip"'
+INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"'
 MAX_AMPLITUDE_DEG = 10.0
 EVERY_S = 0.1  # a batch every 0.1 s ...
 POINTS, SPACING_S = (

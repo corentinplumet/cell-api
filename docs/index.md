@@ -5,7 +5,7 @@ computer; `cell_api` talks to it over the event's Wi-Fi, with your team's token.
 calls on every robot.
 
 ```bash
-pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.2.0.zip"
+pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"
 ```
 
 ```python

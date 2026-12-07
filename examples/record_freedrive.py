@@ -16,7 +16,7 @@ import sys
 
 from cell_api import PORT, Cell, CellError
 
-INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0rc3.zip"'
+INSTALL = 'pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"'
 
 
 def drop_typed_ahead() -> None:

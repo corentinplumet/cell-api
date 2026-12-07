@@ -13,12 +13,12 @@ for you. The same calls work on every robot; what each one can do is in its `cap
 Python 3.10 or newer, on your laptop:
 
 ```bash
-pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.2.0.zip"
+pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"
 # or, for images as arrays (+ numpy and opencv-python):
-pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.2.0.zip"
+pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"
 ```
 
-This is the version the cells run (0.2.0). When the organisers announce a new one, run the same command with its
+This is the version the cells run (0.3.0). When the organisers announce a new one, run the same command with its
 number: pip replaces the old one. No git needed.
 
 ## Connect
@@ -37,7 +37,7 @@ print(cell.state()["position"])
 
 Then run the first program, [`examples/first_steps.py`](https://github.com/corentinplumet/cell-api/blob/main/examples/first_steps.py):
 it prints what the cell says, moves one joint 5° and back after you type `go`, opens and closes the gripper, and
-saves an image. It isn't installed by pip: download it ([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.2.0/examples/first_steps.py)) or clone the repository.
+saves an image. It isn't installed by pip: download it ([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0/examples/first_steps.py)) or clone the repository.
 
 ```bash
 python examples/first_steps.py --host 10.0.0.20 --token <your team's token>
@@ -117,7 +117,7 @@ cell.servo_stop()                                     # the arm stops where it i
 - **Not every robot has it**: `"servo" in capabilities()["commands"]` first.
 
 A complete program, with its safety prompt:
-[servo_wave.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.2.0/examples/servo_wave.py). Someone at
+[servo_wave.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0/examples/servo_wave.py). Someone at
 the emergency stop, and small motions first.
 
 ## Recording demonstrations
@@ -148,7 +148,7 @@ print(cell.record_status())
 - **The cameras stay at their dataset size** (640 x 480 unless the organisers say otherwise) after an episode, so the
   next one starts at once and a policy sees the same frames: `image()` returns that size from then on.
 
-A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0rc3/examples/record_freedrive.py)
+A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0/examples/record_freedrive.py)
 (freedrive on, Enter to start, Enter to stop and keep, `d` to discard). Someone at the emergency stop.
 
 ## When something goes wrong
