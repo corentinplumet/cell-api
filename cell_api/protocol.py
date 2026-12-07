@@ -13,11 +13,13 @@ NaN / Infinity / -Infinity (JSON's common extension, which Python's json reads a
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 
 PORT = 5560  # the gateway's (the organisers say so if a cell's gateway uses another)
 POSE = "[x, y, z, qx, qy, qz, qw]"
+SERVO_POINTS_MAX = 1000  # times (and joint lists) in one servo batch
 
 # each command's required arguments, then its optional ones
 COMMANDS: dict[str, tuple[str, ...]] = {
@@ -37,6 +39,9 @@ COMMANDS: dict[str, tuple[str, ...]] = {
     "gripper_move": ("width", "force"),
     "gripper_stop": (),
     "image": ("camera",),
+    "servo_start": (),
+    "servo": ("times", "positions"),
+    "servo_stop": (),
 }
 OPTIONAL: dict[str, tuple[str, ...]] = {
     "move_j": ("speed", "acceleration"),
@@ -56,6 +61,8 @@ KINDS = {
     "value": "bool",
     "name": "name",
     "camera": "name",
+    "times": "times",
+    "positions": "positions",
 }
 
 
@@ -96,6 +103,11 @@ def parse_request(data: bytes) -> tuple[str, str, dict]:
         raise ProtocolError(f"{command} doesn't take {', '.join(extra)}")
     for name, value in args.items():
         _check(command, name, value)
+    if command == "servo" and len(args["positions"]) != len(args["times"]):
+        raise ProtocolError(
+            f"servo: positions must have one joint list per time "
+            f"({len(args['times'])} times, {len(args['positions'])} joint lists)"
+        )
     return token, command, args
 
 
@@ -118,6 +130,22 @@ def _check(command: str, name: str, value) -> None:
     elif kind == "amount":
         if not (_number(value) and math.isfinite(value) and value >= 0):
             raise ProtocolError(f"{command}: {name} must be a number, 0 or more")
+    elif kind == "times":
+        if not isinstance(value, list) or not value or not all(_number(v) for v in value):
+            raise ProtocolError(f"{command}: {name} must be a non-empty list of numbers (s)")
+        if not all(math.isfinite(v) for v in value):
+            raise ProtocolError(f"{command}: {name} must be finite (NaN or infinity given)")
+        if len(value) > SERVO_POINTS_MAX:
+            raise ProtocolError(f"{command}: at most {SERVO_POINTS_MAX} times in a batch")
+        if any(b <= a for a, b in itertools.pairwise(value)):
+            raise ProtocolError(f"{command}: {name} must increase")
+    elif kind == "positions":
+        if not isinstance(value, list) or not all(
+            isinstance(p, list) and p and all(_number(v) for v in p) for p in value
+        ):
+            raise ProtocolError(f"{command}: {name} must be lists of numbers (rad), one per time")
+        if not all(math.isfinite(v) for p in value for v in p):
+            raise ProtocolError(f"{command}: {name} must be finite (NaN or infinity given)")
     elif kind == "bool":
         if not isinstance(value, bool):
             raise ProtocolError(f"{command}: {name} must be true or false")

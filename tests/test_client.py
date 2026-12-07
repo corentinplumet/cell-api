@@ -117,3 +117,24 @@ def test_an_image_and_its_array(gateway):
 
 def test_the_token_is_never_shown():
     assert TOKEN not in repr(Cell("10.0.0.20", TOKEN))
+
+
+def test_the_servo_calls_send_their_commands(gateway):
+    gateway.replies["servo_start"] = (0.0, [reply("servoing: the arm holds where it is")])
+    gateway.replies["servo"] = (0.0, [reply("batch of 2 points, to 0.10 s ahead")])
+    gateway.replies["servo_stop"] = (0.0, [reply("servo ended (servo_stop()): 12 periods")])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port)
+    assert cell.servo_start() == "servoing: the arm holds where it is"
+    assert cell.servo((0.05, 0.1), [(0.0, 0.1), (0.0, 0.2)]) == "batch of 2 points, to 0.10 s ahead"
+    assert cell.servo_stop().startswith("servo ended")
+    assert gateway.requests == [
+        (TOKEN, "servo_start", {}),
+        (TOKEN, "servo", {"times": [0.05, 0.1], "positions": [[0.0, 0.1], [0.0, 0.2]]}),
+        (TOKEN, "servo_stop", {}),
+    ]
+
+
+def test_a_refused_batch_raises_with_the_reason(gateway):
+    gateway.replies["servo"] = (0.0, [reply(error="refused: elbow_joint 90.0 deg outside -160.0 .. 0.0 deg")])
+    with pytest.raises(CellError, match="elbow_joint 90.0 deg outside"):
+        Cell("127.0.0.1", TOKEN, port=gateway.port).servo([0.1], [[0.0] * 6])

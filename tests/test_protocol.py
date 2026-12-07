@@ -93,3 +93,26 @@ def test_the_port_and_every_command_are_known():
     assert PORT == 5560
     assert COMMANDS["move_j"] == ("joints",) and COMMANDS["move_c"] == ("via", "pose")
     assert {"capabilities", "state", "stop", "gripper_move", "image"} <= set(COMMANDS)
+
+
+# ----- the servo (v0.2.0): servo_start, servo (times, positions), servo_stop
+def test_the_servo_commands_parse():
+    assert parse_request(request("tok", "servo_start")) == ("tok", "servo_start", {})
+    assert parse_request(request("tok", "servo_stop")) == ("tok", "servo_stop", {})
+    args = {"times": [0.05, 0.1], "positions": [[0.0, 0.1], [0.0, 0.2]]}
+    assert parse_request(request("tok", "servo", **args)) == ("tok", "servo", args)
+
+
+def test_a_servo_batch_with_wrong_times_or_positions_is_refused():
+    one = [[0.0, 0.1]]
+    for args, why in [
+        ({"times": [], "positions": []}, "times must be a non-empty list of numbers"),
+        ({"times": [0.2, 0.1], "positions": one * 2}, "times must increase"),
+        ({"times": [math.nan], "positions": one}, "times must be finite"),
+        ({"times": [0.001 * (i + 1) for i in range(1001)], "positions": one * 1001}, "at most 1000 times"),
+        ({"times": [0.1, 0.2], "positions": one}, "positions must have one joint list per time"),
+        ({"times": [0.1], "positions": [[0.0, math.inf]]}, "positions must be finite"),
+        ({"times": [0.1], "positions": [[]]}, "positions must be lists of numbers"),
+    ]:
+        with pytest.raises(ProtocolError, match=why):
+            parse_request(request("tok", "servo", **args))
