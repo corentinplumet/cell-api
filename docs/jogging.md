@@ -19,9 +19,13 @@ cell.jog_stop()                     # the arm stops; your program drives it agai
   jogging too.
 
 Jogging goes well with [recording](guide.md#recording-demonstrations): the person at the controller starts and ends
-each episode on the gamepad, and the outcome is stored with it.
+each episode on the gamepad, and the outcome is stored with it. Start reuses the last task text given to
+`record_start(task)` on this cell, so call `cell.record_start("<what the demonstration does>")` from your laptop once
+before using Start; otherwise the cell refuses with "no task yet: record_start(task) once from the laptop".
 
-Someone at the emergency stop, and small motions first.
+Someone at the emergency stop, and small motions first. Nothing checks for collisions while jogging, on any cell:
+the arm goes where the controller sends it. Unplugging the controller stops the motion. A frozen controller (a stuck
+input) is stopped with `cell.stop()` or the robot's emergency stop.
 
 ## Directions
 
@@ -40,7 +44,7 @@ Press the PS button once after plugging it in.
 | R3, or L1 + R3 | turns the tool (yaw), one way or the other |
 | Cross | slow / fast (it starts slow): slow is 3 cm/s and 10 degrees/s, fast is 10 cm/s and 30 degrees/s |
 | Circle | the gripper: open / close |
-| Start | starts an episode; pressed again, keeps it as a success |
+| Start | starts an episode with the last task given to `record_start(task)` on this cell; pressed again, keeps it as a success |
 | Select | keeps the episode as a failure |
 
 ## The SpaceMouse
