@@ -180,7 +180,7 @@ class Cell:
         if outcome is not None:
             args["outcome"] = outcome
         if score is not None:
-            args["score"] = float(score)
+            args["score"] = score
         return self._call("record_stop", **args)
 
     def record_status(self) -> dict:
@@ -196,7 +196,7 @@ class Cell:
         Refused, with the reason, when no device is plugged in, the robot is busy or doesn't support it."""
         if gripper_force is None:
             return self._call("jog_start")
-        return self._call("jog_start", gripper_force=float(gripper_force))
+        return self._call("jog_start", gripper_force=gripper_force)
 
     def jog_stop(self) -> str:
         """Turns jogging off: the arm stops and moves from here are accepted again (stop() ends jogging too).

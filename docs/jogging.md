@@ -33,12 +33,12 @@ Press the PS button once after plugging it in.
 
 | Control | What it does |
 | --- | --- |
-| left stick forward / back / left / right | moves the tool along the robot base's x / y |
+| left stick | moves the tool: forward is the robot base's +x (away from you), left is +y; back and right the opposite |
 | L3 (left stick pressed) | down |
 | L1 + L3 | up |
 | right stick | tilts the tool |
 | R3, or L1 + R3 | turns the tool (yaw), one way or the other |
-| Cross | slow / fast: slow is 3 cm/s and 10 degrees/s, fast is 10 cm/s and 30 degrees/s |
+| Cross | slow / fast (it starts slow): slow is 3 cm/s and 10 degrees/s, fast is 10 cm/s and 30 degrees/s |
 | Circle | the gripper: open / close |
 | Start | starts an episode; pressed again, keeps it as a success |
 | Select | keeps the episode as a failure |

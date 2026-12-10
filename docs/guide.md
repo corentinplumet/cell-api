@@ -144,7 +144,8 @@ print(cell.record_status())
 - **`record_stop(keep=True, outcome=None, score=None)`**: ends the episode, kept for upload (its id, its length, where
   it goes); `keep=False` deletes it. `outcome` labels the demonstration `"success"` or `"failure"`, and `score` is a
   number from 0 to 1 (how well it went): both are stored with the episode for your training, and each is sent only
-  when you give it. Jogging's gamepad sets the outcome too ([jogging](jogging.md)). An episode stops itself after 10 minutes (kept).
+  when you give it. Jogging's gamepad sets the outcome too ([jogging](jogging.md)).
+  An episode stops itself after 10 minutes (kept).
 - **`record_status()`**: `{"recorder": ..., "uploads": ...}`: recording or not (the episode, its task, its seconds so
   far, the last one ended, the cell's free disk), the episodes waiting for upload, the one uploading, the last ones
   uploaded, the last upload error.

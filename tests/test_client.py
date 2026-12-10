@@ -199,3 +199,23 @@ def test_record_stop_sends_outcome_and_score(gateway):
         (TOKEN, "record_stop", {"keep": True, "outcome": "success"}),
         (TOKEN, "record_stop", {"keep": False, "outcome": "failure", "score": 0.25}),
     ]
+
+
+def test_a_bool_score_or_force_reaches_the_protocol_check_as_given(monkeypatch):
+    """Not turned into 1.0 on the way: what the client sends is refused by the shared protocol check (the gateway's)."""
+    from cell_api.protocol import ProtocolError, parse_request, request
+
+    sent = []
+
+    def ask(self, command, timeout_s, **args):
+        sent.append(request(TOKEN, command, **args))
+        return [reply("ok")]
+
+    monkeypatch.setattr(Cell, "_ask", ask)
+    cell = Cell("127.0.0.1", TOKEN)
+    cell.record_stop(score=True)
+    cell.jog_start(gripper_force=True)
+    with pytest.raises(ProtocolError, match="score must be a number from 0 to 1"):
+        parse_request(sent[0])
+    with pytest.raises(ProtocolError, match="gripper_force must be a number, 0 or more"):
+        parse_request(sent[1])
