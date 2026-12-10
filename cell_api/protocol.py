@@ -20,6 +20,7 @@ import math
 PORT = 5560  # the gateway's (the organisers say so if a cell's gateway uses another)
 POSE = "[x, y, z, qx, qy, qz, qw]"
 SERVO_POINTS_MAX = 1000  # times (and joint lists) in one servo batch
+OUTCOMES = ("success", "failure")  # what a recorded demonstration's outcome can be
 TASK_MAX = 1000  # characters in a recorded demonstration's task
 
 # each command's required arguments, then its optional ones
@@ -46,12 +47,16 @@ COMMANDS: dict[str, tuple[str, ...]] = {
     "record_start": ("task",),
     "record_stop": (),
     "record_status": (),
+    "jog_start": (),
+    "jog_stop": (),
+    "jog_status": (),
 }
 OPTIONAL: dict[str, tuple[str, ...]] = {
     "move_j": ("speed", "acceleration"),
     "move_l": ("speed", "acceleration"),
     "move_c": ("speed", "acceleration"),
-    "record_stop": ("keep",),
+    "jog_start": ("gripper_force",),
+    "record_stop": ("keep", "outcome", "score"),
 }
 # what each argument must be
 KINDS = {
@@ -70,6 +75,9 @@ KINDS = {
     "positions": "positions",
     "task": "task",
     "keep": "bool",
+    "gripper_force": "amount",
+    "outcome": "outcome",
+    "score": "fraction",
 }
 
 
@@ -158,6 +166,12 @@ def _check(command: str, name: str, value) -> None:
             raise ProtocolError(f"{command}: {name} must be what the demonstration does (text, not empty)")
         if len(value) > TASK_MAX:
             raise ProtocolError(f"{command}: {name}: at most {TASK_MAX} characters")
+    elif kind == "outcome":
+        if not (isinstance(value, str) and value in OUTCOMES):
+            raise ProtocolError(f"{command}: {name} must be {' or '.join(map(repr, OUTCOMES))}")
+    elif kind == "fraction":
+        if not (_number(value) and math.isfinite(value) and 0 <= value <= 1):
+            raise ProtocolError(f"{command}: {name} must be a number from 0 to 1")
     elif kind == "bool":
         if not isinstance(value, bool):
             raise ProtocolError(f"{command}: {name} must be true or false")

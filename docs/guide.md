@@ -13,12 +13,12 @@ for you. The same calls work on every robot; what each one can do is in its `cap
 Python 3.10 or newer, on your laptop:
 
 ```bash
-pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"
+pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.4.0.zip"
 # or, for images as arrays (+ numpy and opencv-python):
-pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"
+pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.4.0.zip"
 ```
 
-This is the version the cells run (0.3.0). When the organisers announce a new one, run the same command with its
+This is the version the cells run (0.4.0). When the organisers announce a new one, run the same command with its
 number: pip replaces the old one. No git needed.
 
 ## Connect
@@ -37,7 +37,7 @@ print(cell.state()["position"])
 
 Then run the first program, [`examples/first_steps.py`](https://github.com/corentinplumet/cell-api/blob/main/examples/first_steps.py):
 it prints what the cell says, moves one joint 5° and back after you type `go`, opens and closes the gripper, and
-saves an image. It isn't installed by pip: download it ([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0/examples/first_steps.py)) or clone the repository.
+saves an image. It isn't installed by pip: download it ([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.4.0/examples/first_steps.py)) or clone the repository.
 
 ```bash
 python examples/first_steps.py --host 10.0.0.20 --token <your team's token>
@@ -71,7 +71,8 @@ python examples/first_steps.py --host 10.0.0.20 --token <your team's token>
 | `image(camera)` | the camera's latest frame (`"cam1"`, ...): full resolution, or the dataset's size once the cell has recorded ([recording](#recording-demonstrations)) | JPEG bytes |
 | `image_array(camera)` | the same as a BGR array (needs `cell-api[images]`) | numpy array |
 | `servo_start()`, `servo(times, positions)`, `servo_stop()` | the arm following batches of timed joint targets: [the servo](#the-servo) | message |
-| `record_start(task)`, `record_stop(keep=True)`, `record_status()` | your demonstrations recorded on the cell and uploaded for your training: [recording](#recording-demonstrations) | the episode's id; message; dict |
+| `record_start(task)`, `record_stop(keep=True, outcome=None, score=None)`, `record_status()` | your demonstrations recorded on the cell and uploaded for your training: [recording](#recording-demonstrations) | the episode's id; message; dict |
+| `jog_start(gripper_force=None)`, `jog_stop()`, `jog_status()` | the arm driven by a gamepad or SpaceMouse on the cell: [jogging](jogging.md) | message; message; dict |
 
 A robot call the robot doesn't support is refused with the reason: check `capabilities()["commands"]` first. A KUKA
 iiwa, for instance, takes `move_j`, `stop` and `recover` only, and each of its moves waits for the operator to hold its
@@ -117,7 +118,7 @@ cell.servo_stop()                                     # the arm stops where it i
 - **Not every robot has it**: `"servo" in capabilities()["commands"]` first.
 
 A complete program, with its safety prompt:
-[servo_wave.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0/examples/servo_wave.py). Someone at
+[servo_wave.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.4.0/examples/servo_wave.py). Someone at
 the emergency stop, and small motions first.
 
 ## Recording demonstrations
@@ -140,15 +141,17 @@ print(cell.record_status())
   silent or the cell's disk short.
 - **While it records**: everything the arm does, however it moves. Start when you're ready to move and stop when the
   task is done: the frames before and after are in the episode too.
-- **`record_stop(keep=True)`**: ends the episode, kept for upload (its id, its length, where it goes); `keep=False`
-  deletes it. An episode stops itself after 10 minutes (kept).
+- **`record_stop(keep=True, outcome=None, score=None)`**: ends the episode, kept for upload (its id, its length, where
+  it goes); `keep=False` deletes it. `outcome` labels the demonstration `"success"` or `"failure"`, and `score` is a
+  number from 0 to 1 (how well it went): both are stored with the episode for your training, and each is sent only
+  when you give it. Jogging's gamepad sets the outcome too ([jogging](jogging.md)). An episode stops itself after 10 minutes (kept).
 - **`record_status()`**: `{"recorder": ..., "uploads": ...}`: recording or not (the episode, its task, its seconds so
   far, the last one ended, the cell's free disk), the episodes waiting for upload, the one uploading, the last ones
   uploaded, the last upload error.
 - **The cameras stay at their dataset size** (640 x 480 unless the organisers say otherwise) after an episode, so the
   next one starts at once and a policy sees the same frames: `image()` returns that size from then on.
 
-A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0/examples/record_freedrive.py)
+A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.4.0/examples/record_freedrive.py)
 (freedrive on, Enter to start, Enter to stop and keep, `d` to discard). Someone at the emergency stop.
 
 ## When something goes wrong

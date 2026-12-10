@@ -169,3 +169,33 @@ def test_a_refused_recording_raises_with_the_reason(gateway):
     gateway.replies["record_start"] = (0.0, [reply(error="cam2: 6 fps, its dataset rate 30")])
     with pytest.raises(CellError, match="cam2: 6 fps"):
         Cell("127.0.0.1", TOKEN, port=gateway.port).record_start("pick")
+
+
+def test_jog_start_sends_the_force_only_when_given(gateway):
+    gateway.replies["jog_start"] = (0.0, [reply("jogging")])
+    gateway.replies["jog_stop"] = (0.0, [reply("jogging ended")])
+    gateway.replies["jog_status"] = (0.0, [reply({"jogging": True})])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port)
+    assert cell.jog_start() == "jogging"
+    cell.jog_start(gripper_force=40)
+    assert cell.jog_stop() == "jogging ended"
+    assert cell.jog_status() == {"jogging": True}
+    assert gateway.requests == [
+        (TOKEN, "jog_start", {}),
+        (TOKEN, "jog_start", {"gripper_force": 40.0}),
+        (TOKEN, "jog_stop", {}),
+        (TOKEN, "jog_status", {}),
+    ]
+
+
+def test_record_stop_sends_outcome_and_score(gateway):
+    gateway.replies["record_stop"] = (0.0, [reply("kept")])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port)
+    cell.record_stop()
+    cell.record_stop(outcome="success")
+    cell.record_stop(keep=False, outcome="failure", score=0.25)
+    assert gateway.requests == [
+        (TOKEN, "record_stop", {"keep": True}),
+        (TOKEN, "record_stop", {"keep": True, "outcome": "success"}),
+        (TOKEN, "record_stop", {"keep": False, "outcome": "failure", "score": 0.25}),
+    ]

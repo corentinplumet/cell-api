@@ -11,12 +11,12 @@ calls on every robot.
 Python 3.10 or newer:
 
 ```bash
-pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"
+pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.4.0.zip"
 # or, for images as arrays (+ numpy and opencv-python):
-pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"
+pip install "cell-api[images] @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.4.0.zip"
 ```
 
-This is the version the cells run (0.3.0). When the organisers announce a new one, run the same command with its
+This is the version the cells run (0.4.0). When the organisers announce a new one, run the same command with its
 number: pip replaces the old one. No git needed.
 
 ## A first look
@@ -31,7 +31,7 @@ print(cell.state()["position"])
 
 Then `examples/first_steps.py`: it moves one joint 5° and back after you type `go`, opens and closes the gripper, and
 saves an image. It isn't installed by pip: download it
-([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.3.0/examples/first_steps.py)) or clone
+([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.4.0/examples/first_steps.py)) or clone
 the repository. Someone at the cell's emergency stop, the first time and every time your program moves the arm in a
 new way.
 

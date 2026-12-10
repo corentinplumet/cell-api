@@ -5,7 +5,7 @@ computer; `cell_api` talks to it over the event's Wi-Fi, with your team's token.
 calls on every robot.
 
 ```bash
-pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.3.0.zip"
+pip install "cell-api @ https://github.com/corentinplumet/cell-api/archive/refs/tags/v0.4.0.zip"
 ```
 
 ```python
@@ -17,6 +17,7 @@ print(cell.state()["position"])   # rad, in joint_names' order
 ```
 
 - [Guide](guide.md): install, connect, the conventions, every call, what to do when something goes wrong.
+- [Jogging](jogging.md): driving the arm by hand with a gamepad or SpaceMouse on the cell, and labelling demonstrations.
 - [Reference](reference.md): every class and method, from the code.
 
 Someone at the cell's emergency stop, the first time and every time your program moves the arm in a new way.

@@ -171,15 +171,42 @@ class Cell:
         the reason, while an episode records, when a camera is too slow or the cell's disk short."""
         return self._call("record_start", task=task)
 
-    def record_stop(self, keep: bool = True) -> str:
-        """Ends the episode: kept, it is uploaded for your team (within minutes); keep=False deletes it. The answer:
-        the episode's id, its length, where it goes."""
-        return self._call("record_stop", keep=bool(keep))
+    def record_stop(self, keep: bool = True, outcome: str | None = None, score: float | None = None) -> str:
+        """Ends the episode: kept, it is uploaded for your team (within minutes); keep=False deletes it. outcome:
+        "success" or "failure", how the demonstration went; score: a number from 0 to 1, how well (each stored with
+        the episode for your training, sent only when given). The answer: the episode's id, its length, where it
+        goes. Refused, with the reason, when no episode records or an outcome or score isn't valid."""
+        args: dict = {"keep": bool(keep)}
+        if outcome is not None:
+            args["outcome"] = outcome
+        if score is not None:
+            args["score"] = float(score)
+        return self._call("record_stop", **args)
 
     def record_status(self) -> dict:
         """{"recorder": recording or not (the episode, its task, its seconds so far, the last one ended, the free
         disk), "uploads": the episodes waiting, the one uploading, the last ones uploaded, the last error}."""
         return self._call("record_status")
+
+    # ----- jogging: a gamepad (or SpaceMouse) plugged into the cell's computer drives the arm
+    def jog_start(self, gripper_force: float | None = None) -> str:
+        """Turns jogging on: the gamepad or SpaceMouse plugged into the cell's computer drives the arm (the guide's
+        Jogging). gripper_force: the grip's force in N (sent only when given; else the gripper's own default).
+        While jogging, moves, the servo and freedrive from here are refused until jog_stop(). Answers a message.
+        Refused, with the reason, when no device is plugged in, the robot is busy or doesn't support it."""
+        if gripper_force is None:
+            return self._call("jog_start")
+        return self._call("jog_start", gripper_force=float(gripper_force))
+
+    def jog_stop(self) -> str:
+        """Turns jogging off: the arm stops and moves from here are accepted again (stop() ends jogging too).
+        Answers a message."""
+        return self._call("jog_stop")
+
+    def jog_status(self) -> dict:
+        """Whether the cell is jogging (and the device that drives it, the speed, the gripper's force), as the cell
+        reports it."""
+        return self._call("jog_status")
 
     # ----- the cameras
     def image(self, camera: str) -> bytes:

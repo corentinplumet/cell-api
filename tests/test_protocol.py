@@ -141,3 +141,35 @@ def test_a_task_is_text_of_at_most_1000_characters():
         parse_request(request("tok", "record_start"))
     with pytest.raises(ProtocolError, match="keep must be true or false"):
         parse_request(request("tok", "record_stop", keep="yes"))
+
+
+# ----- jogging and outcomes (v0.4.0): jog_start (gripper_force), jog_stop, jog_status; record_stop (outcome, score)
+def test_jog_commands():
+    assert parse_request(request("tok", "jog_start")) == ("tok", "jog_start", {})
+    assert parse_request(request("tok", "jog_start", gripper_force=40.0))[2] == {"gripper_force": 40.0}
+    assert parse_request(request("tok", "jog_stop")) == ("tok", "jog_stop", {})
+    assert parse_request(request("tok", "jog_status")) == ("tok", "jog_status", {})
+    with pytest.raises(ProtocolError, match="jog_stop doesn't take gripper_force"):
+        parse_request(request("tok", "jog_stop", gripper_force=1))
+
+
+def test_outcome_is_success_or_failure():
+    for outcome in ("success", "failure"):
+        assert parse_request(request("tok", "record_stop", outcome=outcome))[2] == {"outcome": outcome}
+    for outcome in ("ok", "", "Success", None, True, 1):
+        with pytest.raises(ProtocolError, match="outcome must be"):
+            parse_request(request("tok", "record_stop", outcome=outcome))
+
+
+def test_score_is_a_fraction():
+    for score in (0, 0.5, 1, 1.0):
+        assert parse_request(request("tok", "record_stop", score=score))[2] == {"score": score}
+    for score in (1.2, -0.1, float("nan"), float("inf"), True, "1", None):
+        with pytest.raises(ProtocolError, match="score must be a number from 0 to 1"):
+            parse_request(request("tok", "record_stop", score=score))
+
+
+def test_gripper_force_is_an_amount():
+    for force in (-1, "x", True, float("nan")):
+        with pytest.raises(ProtocolError, match="gripper_force must be a number, 0 or more"):
+            parse_request(request("tok", "jog_start", gripper_force=force))
