@@ -16,6 +16,14 @@ print(cell.capabilities()["joint_names"])
 print(cell.state()["position"])   # rad, in joint_names' order
 ```
 
+From your first call to a policy, in order:
+
+1. [Connect](guide.md#connect), and check your cell with `check_cell.py`: it moves nothing.
+2. Your first motion, with `first_steps.py`.
+3. [Record demonstrations](guide.md#recording-demonstrations), by hand or [with a gamepad](jogging.md).
+4. [Get your episodes](guide.md#getting-your-episodes) and read them with `read_episode.py`.
+5. Train, then [run your policy](guide.md#running-a-policy) with `policy_loop.py`.
+
 - [Guide](guide.md): install, connect, the conventions, every call, what to do when something goes wrong.
 - [Jogging](jogging.md): driving the arm by hand with a gamepad or SpaceMouse on the cell, and labelling demonstrations.
 - [Reference](reference.md): every class and method, from the code.

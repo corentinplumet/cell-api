@@ -23,8 +23,8 @@ number: pip replaces the old one. No git needed.
 
 ## Connect
 
-The organisers give your team two things: **the cell's address** and **your team's token** (only your cell answers
-it).
+The organisers give your team **the cell's address** and **your team's token** (only your cell answers it), and tell
+you its cameras' names (`cam1`, `cam2`, ...): the cell doesn't list them.
 
 ```python
 from cell_api import Cell, CellError
@@ -35,8 +35,18 @@ print(caps["robot"], caps["joint_names"], caps["commands"])
 print(cell.state()["position"])
 ```
 
+First, check your cell: [`examples/check_cell.py`](https://github.com/corentinplumet/cell-api/blob/main/examples/check_cell.py)
+asks it what it has and whether each part answers (the robot and its mode, the gripper, each camera, the recording,
+jogging) and moves nothing. A part that isn't ready says what to do, or what to tell the organisers. Run it again
+whenever something stops answering.
+
+```bash
+python examples/check_cell.py --host 10.0.0.20 --token <your team's token>
+```
+
 Then run the first program, [`examples/first_steps.py`](https://github.com/corentinplumet/cell-api/blob/main/examples/first_steps.py):
-it prints what the cell says, moves one joint 5° and back after you type `go`, opens and closes the gripper, and
+it prints what the cell says, moves one joint 5° and back after you type `go` (the last one, at the wrist, unless you
+name another), opens and closes the gripper after a second `go`, and
 saves an image. It isn't installed by pip: download it ([first_steps.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.4.0/examples/first_steps.py)) or clone the repository.
 
 ```bash
@@ -68,7 +78,7 @@ python examples/first_steps.py --host 10.0.0.20 --token <your team's token>
 | `gripper_state()` | `width` (m), `busy`, `grip_detected`, ... | dict |
 | `gripper_open()`, `gripper_close()`, `gripper_stop()` | | message |
 | `gripper_move(width, force)` | to `width` (m) with at most `force` (N) | `{"width", "holding", "reached_goal"}` |
-| `image(camera)` | the camera's latest frame (`"cam1"`, ...): full resolution, or the dataset's size once the cell has recorded ([recording](#recording-demonstrations)) | JPEG bytes |
+| `image(camera)` | the camera's latest frame (`"cam1"`, ...): its full frame, or its smaller one once the cell has recorded ([recording](#recording-demonstrations)) | JPEG bytes |
 | `image_array(camera)` | the same as a BGR array (needs `cell-api[images]`) | numpy array |
 | `servo_start()`, `servo(times, positions)`, `servo_stop()` | the arm following batches of timed joint targets: [the servo](#the-servo) | message |
 | `record_start(task)`, `record_stop(keep=True, outcome=None, score=None)`, `record_status()` | your demonstrations recorded on the cell and uploaded for your training: [recording](#recording-demonstrations) | the episode's id; message; dict |
@@ -78,6 +88,12 @@ A robot call the robot doesn't support is refused with the reason: check `capabi
 iiwa, for instance, takes `move_j`, `stop` and `recover` only, and each of its moves waits for the operator to hold its
 enabling switch. The gripper and image calls work when the cell has a gripper and cameras; otherwise they are refused
 with the reason too.
+
+**Two kinds of gripper.** Most go to the `width` asked, with at most the `force` asked. A two-position gripper (the
+SCHUNK EGP-C, the Zimmer GEP2000) only opens or closes: `gripper_move(0, force)` closes it, any other width opens it
+fully, and the force asked changes nothing. Its `gripper_state()["width"]` is its open or its closed width at an end,
+and `NaN` anywhere else (`math.isnan`); `grip_detected` says it closed on a part. The organisers tell your team which
+kind your cell has.
 
 Every call, its arguments and what it raises: the [reference](reference.md).
 
@@ -149,11 +165,155 @@ print(cell.record_status())
 - **`record_status()`**: `{"recorder": ..., "uploads": ...}`: recording or not (the episode, its task, its seconds so
   far, the last one ended, the cell's free disk), the episodes waiting for upload, the one uploading, the last ones
   uploaded, the last upload error.
-- **The cameras stay at their dataset size** (640 x 480 unless the organisers say otherwise) after an episode, so the
-  next one starts at once and a policy sees the same frames: `image()` returns that size from then on.
+- **The cameras stay in their dataset mode** after an episode, so the next one starts at once. `image()` then gives
+  the camera's frame in that mode, which isn't always the recorded size: the recording cuts each frame to the
+  dataset's shape (640 x 480 unless the organisers say otherwise) and shrinks it. A policy needs the same done to
+  what it sees: [running a policy](#running-a-policy).
 
 A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.4.0/examples/record_freedrive.py)
 (freedrive on, Enter to start, Enter to stop and keep, `d` to discard). Someone at the emergency stop.
+
+## Getting your episodes
+
+Each episode you keep is uploaded to your cell's folder in the organisers' cloud storage (Google Cloud). Your team
+downloads its episodes with its own key.
+
+- **Your team's key**: the organisers give your team one file, `team_key.json`. It reads your cell's episodes and
+  nothing else, and can't change them. Keep it out of any repository and any shared channel, and readable by you
+  only: `chmod 600 ~/team_key.json` (on Windows, keep it in your user folder: only your account and the machine's
+  administrators read that).
+- **Where your episodes are**: the cell says it.
+
+    ```python
+    uploads = cell.record_status()["uploads"]
+    storage = uploads["store"].split()[-1]             # gs://<the storage>
+    for episode in uploads["uploaded"]:                # the last ones uploaded
+        print(f"{storage}/{episode['path']}")          # gs://<the storage>/<your cell>/<the episode>
+    ```
+
+- **Download them** with Google's `gcloud` ([how to install it](https://cloud.google.com/sdk/docs/install)):
+
+    ```bash
+    export CLOUDSDK_CONFIG=~/.cell-gcloud              # gcloud's settings for this, apart from your own Google login
+    gcloud auth activate-service-account --key-file ~/team_key.json
+    gcloud storage ls gs://<the storage>/<your cell>/                      # every episode of your cell
+    gcloud storage cp -r gs://<the storage>/<your cell>/<the episode> .    # one of them, into this folder
+    ```
+
+    On Windows (PowerShell) the first two lines are these, and the `gcloud storage` ones the same:
+
+    ```powershell
+    $env:CLOUDSDK_CONFIG = "$HOME\.cell-gcloud"
+    gcloud auth activate-service-account --key-file "$HOME\team_key.json"
+    ```
+
+    Listing shows the other cells' folder names too; reading their files is refused.
+
+- **What an episode is**: a folder with `episode.json` (the task, the robot and its joint names, each camera's size
+  and rate, the gripper's open and closed widths, when it started and ended, its outcome and score) and
+  `bag/bag_0.mcap`, the recording itself, in ROS 2's bag format (MCAP): every message with its time.
+
+    | In the recording | What |
+    | --- | --- |
+    | `/robot/state` | the arm: its joints (`position`, rad, in the episode's `joint_names` order), its tool pose, at the robot's own rate; its `mode` as a number (0 unknown, 1 disabled, 2 ready, 3 freedrive, 4 paused, 5 protective stop, 6 emergency stop, 7 error) |
+    | `/robot/servo_applied` | each joint target the servo gave the arm while it ran: what the arm was told |
+    | `/gripper/state`, `/gripper/command` | the gripper's width, and what it was told (open, close, grip with its width and force) |
+    | `/cameras/<name>/image` | each camera's frames, as JPEGs at the dataset's size and rate |
+    | `/cameras/<name>/camera_info`, `/tf_static`, `/robot_description`, `/robot/capabilities` | the cameras' calibration (zeros until a camera is calibrated), the robot's model, what the robot can do |
+
+- **Read it** in Python, without ROS (`pip install mcap mcap-ros2-support`):
+
+    ```python
+    from mcap.reader import make_reader
+    from mcap_ros2.decoder import DecoderFactory
+
+    def taken(msg) -> float:                           # when it was measured or taken (s, the cell's clock)
+        return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+
+    with open("<the episode>/bag/bag_0.mcap", "rb") as f:
+        reader = make_reader(f, decoder_factories=[DecoderFactory()])
+        summary = reader.get_summary()                 # what it holds: each topic and its number of messages
+        for channel in summary.channels.values():
+            print(channel.topic, summary.statistics.channel_message_counts.get(channel.id, 0))
+
+        for _, _, _, msg in reader.iter_decoded_messages(topics=["/robot/state"]):
+            print(taken(msg), list(msg.position))      # the joints
+
+        for _, _, _, msg in reader.iter_decoded_messages(topics=["/cameras/cam1/image"]):
+            jpeg = bytes(msg.data)                     # one frame: cv2.imdecode(), as for image()
+    ```
+
+    A complete program: [read_episode.py](https://github.com/corentinplumet/cell-api/blob/main/examples/read_episode.py)
+    turns one episode into arrays, one step per camera frame: the joints, the tool's pose and the gripper at that
+    instant, each camera's frame, and as the action where the arm and the gripper were a step later.
+
+- **When you build on it**:
+    - **Match by each message's own time** (`header.stamp`, above), not by when it was recorded: a camera frame is
+      recorded several hundredths of a second after it was taken, the robot's state at once.
+    - **Skip the start**: the recording takes its topics one by one, so its first second or two can lack a camera
+      or the robot. Begin where everything you use has started.
+    - **Size**: about 2 MB per second with two cameras, so 100 MB or more for a minute of demonstrations.
+
+A dataset for training is built from these: for each camera frame, the robot's and the gripper's state at that
+time, and as the action what the arm and the gripper were told next (`/robot/servo_applied`, `/gripper/command`) or,
+for a demonstration by hand, where they were next.
+
+## Running a policy
+
+A trained policy runs on your side (your laptop, or a GPU machine it talks to): your program reads the cell, asks
+the policy for the next targets, and sends them to [the servo](#the-servo), again and again.
+
+```python
+import time
+
+cell.servo_start()
+while running:
+    began = time.monotonic()
+    observation = {
+        "position": cell.state()["position"],
+        "gripper": cell.gripper_state()["width"],
+        "cam1": as_recorded(cell.image_array("cam1")),    # BGR, at your dataset's size (below)
+    }
+    targets = policy(observation)                     # joint lists (rad), STEP_S apart, from the observation on
+    late = time.monotonic() - began                   # reading the cell and the policy took this long
+    ahead = [(k + 1) * STEP_S - late for k in range(len(targets))]
+    batch = [(t, q) for t, q in zip(ahead, targets) if t > 0.02]    # the targets already due are dropped
+    if batch:
+        cell.servo([t for t, _ in batch], [q for _, q in batch])
+cell.servo_stop()
+```
+
+- **Late targets are dropped**: by the time the policy answers, its first targets are in the past. Send the others,
+  timed from now; playing the whole chunk from its start leaves the arm behind what the policy saw.
+- **Ask the policy once before `servo_start()`**: a model's first answer is its slowest, and the cell ends a servo
+  left 1 s without a batch. A first batch that holds the arm where it is (`cell.servo([2.0], [position])`) gives a
+  slow start up to 3 s.
+- **The gripper from another thread**: `gripper_move()` answers once the fingers have stopped, so in the loop it would
+  hold up the batches. `Cell` is made for that: a call from one thread goes out while another waits.
+- **The same frames as your training**: `image()` gives the camera's own frame, larger than the recorded ones on
+  some cameras (1024 x 768 for 640 x 480 recordings), and the full sensor before the cell's first recording. Cut it
+  to your dataset's shape about its centre, then shrink it, as the cell does when it records (`image_array()` and
+  this need `cell-api[images]`):
+
+    ```python
+    import cv2
+
+    def as_recorded(image, width=640, height=480):     # your episodes' size: episode.json's cameras
+        h, w = image.shape[:2]
+        if w * height > h * width:                     # wider than the dataset's frames: its sides cut
+            keep = round(h * width / height)
+            image = image[:, (w - keep) // 2 : (w - keep) // 2 + keep]
+        else:                                          # taller, or the same shape: its top and bottom cut
+            keep = round(w * height / width)
+            image = image[(h - keep) // 2 : (h - keep) // 2 + keep]
+        return cv2.resize(image, (width, height), interpolation=cv2.INTER_AREA)
+    ```
+- **Start small**: hold every target near where the arm started until your policy behaves; the cell caps the speed
+  and refuses a batch outside the joint ranges, but it doesn't know what your policy meant to do.
+
+A complete program with all of this, and a stand-in policy to replace with yours:
+[policy_loop.py](https://github.com/corentinplumet/cell-api/blob/main/examples/policy_loop.py). Someone at the
+emergency stop, and small motions first.
 
 ## Calibrating a camera
 
