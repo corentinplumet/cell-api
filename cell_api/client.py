@@ -230,6 +230,54 @@ class Cell:
             ) from None
         return cv2.imdecode(np.frombuffer(self.image(camera), np.uint8), cv2.IMREAD_COLOR)
 
+    # ----- calibrating a camera: its intrinsics and where it is, from a ChArUco board the robot moves around
+    def calibrate(self, camera: str, mount: str | None = None) -> dict | None:
+        """Opens the calibration window for this camera and returns when it is closed: the camera's view with the
+        board found on it, its buttons in order (Live view ON / OFF, 1. Plan main ... 6. Save, STOP), the step's
+        state and the calibration's log. mount: "fixed" (a camera fixed in the cell: the gripper holds the board) or
+        "tool" (a camera on the gripper: the board lies on the table); None: where its last calibration says, else
+        fixed. Plan and Collect move the arm: someone at the emergency stop. The answer: the calibration's last
+        progress (its result after a solve). The camera's view needs the images extra (the guide's Install)."""
+        from cell_api.wizard import run  # tkinter: loaded only for the window
+
+        return run(self, camera, mount)
+
+    def calibration_select(self, camera: str, mount: str | None = None) -> str:
+        """Makes `camera` the one to calibrate, on `mount` ("fixed" or "tool"; None: its last calibration's, else
+        fixed). Refused while a step runs. Answers a message."""
+        if mount is None:
+            return self._call("calibration_select", camera=camera)
+        return self._call("calibration_select", camera=camera, mount=mount)
+
+    def calibration_live(self, camera: str, on: bool) -> str:
+        """The live view of `camera` on: the arm goes slack (freedrive) and the view shows the board as the camera
+        sees it, and where to put it; off: the arm holds its position again. Answers a message."""
+        return self._call("calibration_live", camera=camera, on=bool(on))
+
+    def calibration_step(self, camera: str, step: str) -> str:
+        """Starts one step of `camera`'s calibration (protocol.CALIBRATION_STEPS, in order: plan_main,
+        collect_main, plan_val, collect_val, solve, save) and answers once it has started: calibration_status()
+        follows it. Plan and Collect move the arm, and are refused while the live view runs."""
+        return self._call("calibration_step", camera=camera, step=step)
+
+    def calibration_stop(self) -> str:
+        """Stops the running step (a moving arm stops) or the live view."""
+        return self._call("calibration_stop")
+
+    def calibration_status(self) -> dict:
+        """{"progress": the camera, mount, board, step, running, pose / poses, ready (the live view: the board
+        placed), ok, message and result (after solve); "state": the step's state in words; "log": the calibration's
+        latest log lines, [number, text]; "image_stamp": the latest calibration_image()'s time (s), or None}."""
+        return self._call("calibration_status")
+
+    def calibration_image(self) -> bytes:
+        """The calibration's latest view, as a JPEG: the camera's image with the board found on it (green), the
+        boards collected so far (orange) and the step's text."""
+        frames = self._exchange("calibration_image")
+        if len(frames) < 2:
+            raise CellError("calibration_image: the cell's answer has no JPEG")
+        return frames[1]
+
     # ----- one request, its answer
     def _call(self, command: str, **args):
         return parse_reply(self._exchange(command, **args)[0])

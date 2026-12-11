@@ -173,3 +173,30 @@ def test_gripper_force_is_an_amount():
     for force in (-1, "x", True, float("nan")):
         with pytest.raises(ProtocolError, match="gripper_force must be a number, 0 or more"):
             parse_request(request("tok", "jog_start", gripper_force=force))
+
+
+# ----- calibrating a camera (v0.5.0)
+def test_the_calibration_commands_parse():
+    for command, args in [
+        ("calibration_select", {"camera": "cam1"}),
+        ("calibration_select", {"camera": "cam1", "mount": "tool"}),
+        ("calibration_live", {"camera": "cam2", "on": True}),
+        ("calibration_step", {"camera": "cam2", "step": "collect_main"}),
+        ("calibration_stop", {}),
+        ("calibration_status", {}),
+        ("calibration_image", {}),
+    ]:
+        assert parse_request(request("t", command, **args)) == ("t", command, args)
+
+
+def test_a_calibration_step_or_mount_must_be_one_of_theirs():
+    for command, args, why in [
+        ("calibration_step", {"camera": "cam1", "step": "run"}, "step must be one of plan_main"),
+        ("calibration_step", {"camera": "cam1", "step": ["solve"]}, "step must be one of"),
+        ("calibration_select", {"camera": "cam1", "mount": "wrist"}, "mount must be one of fixed, tool"),
+        ("calibration_live", {"camera": "cam1", "on": 1}, "on must be true or false"),
+        ("calibration_live", {"camera": "", "on": True}, "camera must be a name"),
+        ("calibration_select", {"camera": "cam1", "board": "small"}, "doesn't take board"),
+    ]:
+        with pytest.raises(ProtocolError, match=why):
+            parse_request(request("t", command, **args))

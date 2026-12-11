@@ -155,6 +155,34 @@ print(cell.record_status())
 A complete program: [record_freedrive.py](https://raw.githubusercontent.com/corentinplumet/cell-api/v0.4.0/examples/record_freedrive.py)
 (freedrive on, Enter to start, Enter to stop and keep, `d` to discard). Someone at the emergency stop.
 
+## Calibrating a camera
+
+A camera's calibration (its lens, and where it is: fixed in the cell, or on the gripper) comes from a ChArUco board
+the robot moves in front of it. `calibrate()` opens a window with the steps' buttons, the camera's view with the board
+found on it, the step's state and the calibration's log; it returns when you close it (from version 0.5.0).
+
+```python
+cell.calibrate("cam2")                  # a camera fixed in the cell: the gripper holds the board
+cell.calibrate("cam1", mount="tool")    # a camera on the gripper: the board lies flat on the table
+```
+
+1. **Live view ON**: the arm goes slack (freedrive) and the view shows the board as the camera sees it, and where to
+   put it. Move the arm by hand until the view says the board is placed, then **Live view OFF**: the arm holds again.
+2. **1. Plan main** (a few small moves along the camera's axes, then the poses, planned around where you left the
+   arm), **2. Collect main** (the robot visits them, one image each), **3. Plan val**, **4. Collect val** (a smaller
+   set, to check the result), without touching the board in between. Someone at the emergency stop.
+3. **5. Solve**: each check OK or FAIL, then PASSED or FAILED. **6. Save** only after PASSED: it replaces the camera's
+   calibration for everyone using the cell, from the cell's next start (the organisers').
+
+**STOP** stops the running step, and the arm. The buttons you can't use at the moment are greyed: during the live
+view, the steps that move the arm (hands may be on it); during a step, all but STOP and Live view OFF. Closing the
+window ends the live view, and stops a running step once you say so. The camera's view needs the images extra
+([Install](#install)); without it, the buttons, the state and the log work all the same.
+
+The same steps without the window: `calibration_select(camera, mount)`, `calibration_live(camera, on)`,
+`calibration_step(camera, step)`, `calibration_stop()`, `calibration_status()` and `calibration_image()`
+([reference](reference.md)).
+
 ## When something goes wrong
 
 Every refusal or failure raises **`CellError`** with the cell's reason. A refusal (a check before anything is sent)

@@ -22,6 +22,9 @@ POSE = "[x, y, z, qx, qy, qz, qw]"
 SERVO_POINTS_MAX = 1000  # times (and joint lists) in one servo batch
 OUTCOMES = ("success", "failure")  # what a recorded demonstration's outcome can be
 TASK_MAX = 1000  # characters in a recorded demonstration's task
+# a camera's calibration: its steps, in order (each one a button of Cell.calibrate's window), and where a camera is
+CALIBRATION_STEPS = ("plan_main", "collect_main", "plan_val", "collect_val", "solve", "save")
+MOUNTS = ("fixed", "tool")  # fixed in the cell (the gripper holds the board), or on the tool (the board on the table)
 
 # each command's required arguments, then its optional ones
 COMMANDS: dict[str, tuple[str, ...]] = {
@@ -50,6 +53,12 @@ COMMANDS: dict[str, tuple[str, ...]] = {
     "jog_start": (),
     "jog_stop": (),
     "jog_status": (),
+    "calibration_select": ("camera",),
+    "calibration_live": ("camera", "on"),
+    "calibration_step": ("camera", "step"),
+    "calibration_stop": (),
+    "calibration_status": (),
+    "calibration_image": (),
 }
 OPTIONAL: dict[str, tuple[str, ...]] = {
     "move_j": ("speed", "acceleration"),
@@ -57,6 +66,7 @@ OPTIONAL: dict[str, tuple[str, ...]] = {
     "move_c": ("speed", "acceleration"),
     "jog_start": ("gripper_force",),
     "record_stop": ("keep", "outcome", "score"),
+    "calibration_select": ("mount",),
 }
 # what each argument must be
 KINDS = {
@@ -78,6 +88,8 @@ KINDS = {
     "gripper_force": "amount",
     "outcome": "outcome",
     "score": "fraction",
+    "mount": "mount",
+    "step": "step",
 }
 
 
@@ -172,6 +184,12 @@ def _check(command: str, name: str, value) -> None:
     elif kind == "fraction":
         if not (_number(value) and math.isfinite(value) and 0 <= value <= 1):
             raise ProtocolError(f"{command}: {name} must be a number from 0 to 1")
+    elif kind == "mount":
+        if value not in MOUNTS:
+            raise ProtocolError(f"{command}: {name} must be one of {', '.join(MOUNTS)}")
+    elif kind == "step":
+        if value not in CALIBRATION_STEPS:
+            raise ProtocolError(f"{command}: {name} must be one of {', '.join(CALIBRATION_STEPS)}")
     elif kind == "bool":
         if not isinstance(value, bool):
             raise ProtocolError(f"{command}: {name} must be true or false")

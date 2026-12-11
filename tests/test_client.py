@@ -219,3 +219,40 @@ def test_a_bool_score_or_force_reaches_the_protocol_check_as_given(monkeypatch):
         parse_request(sent[0])
     with pytest.raises(ProtocolError, match="gripper_force must be a number, 0 or more"):
         parse_request(sent[1])
+
+
+def test_the_calibration_calls_send_their_commands(gateway):
+    status = {"progress": {"camera": "cam1", "step": "idle"}, "state": "idle (cam1)", "log": [], "image_stamp": None}
+    for command, said in [
+        ("calibration_select", "cam1 on tool"),
+        ("calibration_live", "live view off"),
+        ("calibration_step", "plan_main started"),
+        ("calibration_stop", "nothing running"),
+        ("calibration_status", status),
+    ]:
+        gateway.replies[command] = (0.0, [reply(said)])
+    cell = Cell("127.0.0.1", TOKEN, port=gateway.port)
+    assert cell.calibration_select("cam1") == "cam1 on tool"
+    cell.calibration_select("cam1", "tool")
+    cell.calibration_live("cam1", False)
+    assert cell.calibration_step("cam1", "plan_main") == "plan_main started"
+    cell.calibration_stop()
+    assert cell.calibration_status() == status
+    assert gateway.requests == [
+        (TOKEN, "calibration_select", {"camera": "cam1"}),
+        (TOKEN, "calibration_select", {"camera": "cam1", "mount": "tool"}),
+        (TOKEN, "calibration_live", {"camera": "cam1", "on": False}),
+        (TOKEN, "calibration_step", {"camera": "cam1", "step": "plan_main"}),
+        (TOKEN, "calibration_stop", {}),
+        (TOKEN, "calibration_status", {}),
+    ]
+
+
+def test_the_calibration_image_is_its_jpeg(gateway):
+    gateway.replies["calibration_image"] = (0.0, [reply({"stamp": 12.5}), b"\xff\xd8 a jpeg"])
+    assert Cell("127.0.0.1", TOKEN, port=gateway.port).calibration_image() == b"\xff\xd8 a jpeg"
+
+
+def test_a_wrong_mount_is_said_before_any_window_opens():
+    with pytest.raises(ValueError, match="mount must be one of fixed, tool"):
+        Cell("127.0.0.1", TOKEN, port=1).calibrate("cam1", mount="wrist")

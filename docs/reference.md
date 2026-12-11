@@ -21,6 +21,8 @@ What travels between `Cell` and the cell's gateway: you don't need it to use the
       members:
         - PORT
         - COMMANDS
+        - CALIBRATION_STEPS
+        - MOUNTS
         - request
         - parse_request
         - reply
