@@ -210,8 +210,8 @@ class Cell:
 
     # ----- the cameras
     def image(self, camera: str) -> bytes:
-        """The camera's latest frame, as a JPEG: full resolution, or the dataset's size once the cell has recorded
-        (the guide's Recording demonstrations)."""
+        """The camera's latest frame, as a JPEG: its full frame, or its smaller one once the cell has recorded (not
+        always the recorded frames' size: the guide's Running a policy)."""
         frames = self._exchange("image", camera=camera)
         if len(frames) < 2:
             raise CellError(f"image: the cell's answer has no JPEG for {camera}")
@@ -311,7 +311,13 @@ class Cell:
         s.setsockopt(zmq.LINGER, 0)
         s.setsockopt(zmq.IMMEDIATE, 1)
         try:
-            s.connect(f"tcp://{self.host}:{self.port}")
+            try:
+                s.connect(f"tcp://{self.host}:{self.port}")
+            except zmq.ZMQError as e:  # not an address at all: a placeholder left in, a typo
+                raise Unreachable(
+                    f"{self.host!r} isn't an address a cell can be reached at: nothing sent (the cell's address, "
+                    f"as the organisers gave it; {e})"
+                ) from None
             if not s.poll(self.connect_timeout_s * 1000, zmq.POLLOUT):
                 raise Unreachable(
                     f"the cell at {self.host}:{self.port} isn't reachable: nothing sent (its address, your "

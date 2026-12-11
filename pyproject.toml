@@ -16,7 +16,8 @@ Documentation = "https://cell-api.readthedocs.io"
 Source = "https://github.com/corentinplumet/cell-api"
 
 [dependency-groups]
-dev = ["pytest>=8", "numpy", "opencv-python"]
+# mcap, mcap-ros2-support: examples/read_episode.py's tests (a team installs them itself to read its episodes)
+dev = ["pytest>=8", "numpy", "opencv-python", "mcap", "mcap-ros2-support"]
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -1,7 +1,8 @@
 """A team's first program: the cell from your laptop, through its gateway (https://cell-api.readthedocs.io).
 
-Prints the robot's capabilities and state; after you type "go", moves ONE joint a few degrees and back, slowly; opens
-and closes the gripper (if the cell has one); saves one camera image. Ctrl-C during a move stops the arm.
+Prints the robot's capabilities and state; after you type "go", moves ONE joint a few degrees and back, slowly (the
+last one, at the wrist, unless you name another); after a second "go", opens and closes the gripper (if the cell has
+one); saves one camera image. Nothing moves without its "go". Ctrl-C during a move stops the arm.
 
     python first_steps.py --host <the cell's address> --token <your team's token>
     python first_steps.py --host 10.0.0.20 --token ... --joint 6 --delta -5 --camera cam2
@@ -29,7 +30,12 @@ def main(argv=None) -> int:
     )
     parser.add_argument("--token", required=True, help="your team's token")
     parser.add_argument("--port", type=int, default=PORT)
-    parser.add_argument("--joint", type=int, default=1, help="the joint to move, 1 = the first")
+    parser.add_argument(
+        "--joint",
+        type=int,
+        default=0,
+        help="the joint to move, 1 = the first (by default the last one, at the wrist: the arm stays where it is)",
+    )
     parser.add_argument(
         "--delta", type=float, default=5.0, help=f"degrees, at most {MAX_DELTA_DEG:g}"
     )
@@ -54,7 +60,7 @@ def main(argv=None) -> int:
     )
     print(f"tool at {[round(v, 3) for v in state['tcp_pose'][:3]]} m")
 
-    joint = args.joint - 1
+    joint = (args.joint or len(names)) - 1
     if not 0 <= joint < len(names):
         print(f"refused: --joint 1..{len(names)}")
         return 2
@@ -79,12 +85,22 @@ def main(argv=None) -> int:
     else:
         print("  skipped")
 
-    for name, call in (("gripper open", cell.gripper_open), ("gripper close", cell.gripper_close)):
-        try:
-            print(f"{name}: {call()}")
-        except CellError as e:
-            print(e)  # e.g. "gripper_open: no gripper node on this cell, ..."
-            break
+    try:
+        width = cell.gripper_state().get("width", math.nan)
+    except CellError as e:
+        print(f"gripper: {e}")  # e.g. no gripper on this cell
+    else:
+        where = f"{width * 1000:.0f} mm wide" if math.isfinite(width) else "between its ends"
+        print(f"the gripper is {where}: it would open, then close (it lets go of what it holds)")
+        if input('type "go" to move the gripper (anything else skips it): ').strip() == "go":
+            for name, call in (("open", cell.gripper_open), ("close", cell.gripper_close)):
+                try:
+                    print(f"  {name}: {call()}")
+                except CellError as e:
+                    print(f"  {name}: {e}")
+                    break
+        else:
+            print("  skipped")
 
     try:
         jpeg = cell.image(args.camera)

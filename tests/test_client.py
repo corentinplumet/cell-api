@@ -103,6 +103,14 @@ def test_an_unreachable_cell_gets_nothing_sent():
     back[0].close()
 
 
+def test_an_address_that_isnt_one_is_unreachable_not_a_zeromq_error():
+    """A placeholder left in, a typo: the client's own error with what to check, as for any cell it can't reach."""
+    from cell_api import Unreachable
+
+    with pytest.raises(Unreachable, match="'<address>' isn't an address .* nothing sent"):
+        Cell("<address>", TOKEN).capabilities()
+
+
 def test_an_image_and_its_array(gateway):
     cv2 = pytest.importorskip("cv2")
     np = pytest.importorskip("numpy")
