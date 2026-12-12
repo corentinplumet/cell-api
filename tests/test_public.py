@@ -18,7 +18,7 @@ def read() -> list[Path]:
         *ROOT.glob("cell_api/*.py"),
         *ROOT.glob("examples/*.py"),
         *ROOT.glob("tests/*.py"),
-        *ROOT.glob("docs/*.md"),
+        *ROOT.glob("docs/**/*.md"),  # get-started/ too
         ROOT / "README.md",
         ROOT / "mkdocs.yml",
     ]

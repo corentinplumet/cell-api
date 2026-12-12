@@ -41,7 +41,7 @@ SAFETY = (
     "Plan and Collect move the arm: someone at the emergency stop. Live view ON lets the arm go slack: hold it."
 )
 NO_VIEW = (
-    "The camera's view needs numpy and opencv-python (the images extra: the guide's Install).\n"
+    "The camera's view needs numpy and opencv-python (the images extra: the docs' Install page).\n"
     "The buttons, the state and the log work without it."
 )
 

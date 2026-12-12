@@ -1,5 +1,5 @@
 site_name: cell_api
-site_description: A hackathon cell's robot, gripper and cameras from your laptop, in Python
+site_description: Program a hackathon cell's robot, gripper and cameras from your laptop, in Python
 site_url: https://cell-api.readthedocs.io/
 repo_url: https://github.com/corentinplumet/cell-api
 edit_uri: ""
@@ -8,18 +8,53 @@ theme:
   name: material
   features:
     - content.code.copy
+    - content.tabs.link       # picking Windows (or macOS / Linux) once picks it on every page
+    - navigation.footer       # Previous / Next at the bottom of each page: the Get started steps in order
+    - navigation.indexes      # a section's title opens its overview page
     - navigation.sections
+    - navigation.top
+    - search.highlight
 
 nav:
   - Home: index.md
-  - Guide: guide.md
-  - Jogging: jogging.md
+  - Get started:
+      - get-started/index.md
+      - 1. Connect your laptop: get-started/connect.md
+      - 2. Install cell_api: get-started/install.md
+      - 3. Talk to the cell: get-started/talk-to-the-cell.md
+      - 4. Move the arm: get-started/first-move.md
+  - Guides:
+      - Units and conventions: conventions.md
+      - Moving the arm: moving.md
+      - The gripper: gripper.md
+      - The cameras: cameras.md
+      - Streaming motion (the servo): servo.md
+      - Recording demonstrations: recording.md
+      - Jogging with a controller: jogging.md
+      - Getting your episodes: episodes.md
+      - Running a policy: policy.md
+      - Calibrating a camera: calibration.md
+  - Troubleshooting: troubleshooting.md
   - Reference: reference.md
+
+# the old single-page guide: kept (out of the menu) so links into it still land somewhere useful
+not_in_nav: |
+  /guide.md
 
 markdown_extensions:
   - admonition
+  - attr_list
+  - pymdownx.details
   - pymdownx.highlight
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
   - tables
   - toc:
       permalink: true

@@ -190,8 +190,8 @@ class Cell:
 
     # ----- jogging: a gamepad (or SpaceMouse) plugged into the cell's computer drives the arm
     def jog_start(self, gripper_force: float | None = None) -> str:
-        """Turns jogging on: the gamepad or SpaceMouse plugged into the cell's computer drives the arm (the guide's
-        Jogging). gripper_force: the grip's force in N (sent only when given; else the gripper's own default).
+        """Turns jogging on: the gamepad or SpaceMouse plugged into the cell's computer drives the arm (the docs'
+        Jogging page). gripper_force: the grip's force in N (sent only when given; else the gripper's own default).
         While jogging, moves, the servo and freedrive from here are refused until jog_stop(). Answers a message.
         Refused, with the reason, when no device is plugged in, the robot is busy or doesn't support it."""
         if gripper_force is None:
@@ -211,7 +211,7 @@ class Cell:
     # ----- the cameras
     def image(self, camera: str) -> bytes:
         """The camera's latest frame, as a JPEG: its full frame, or its smaller one once the cell has recorded (not
-        always the recorded frames' size: the guide's Running a policy)."""
+        always the recorded frames' size: the docs' Running a policy page)."""
         frames = self._exchange("image", camera=camera)
         if len(frames) < 2:
             raise CellError(f"image: the cell's answer has no JPEG for {camera}")
@@ -219,13 +219,13 @@ class Cell:
 
     def image_array(self, camera: str):
         """image() as a BGR array (OpenCV's order; needs numpy and opencv-python: the
-        client's images extra, the guide's Install)."""
+        client's images extra, the docs' Install page)."""
         try:
             import cv2
             import numpy as np
         except ImportError as e:
             raise ImportError(
-                f"image_array needs numpy and opencv-python: the client's images extra (https://cell-api.readthedocs.io/en/latest/guide/#install; "
+                f"image_array needs numpy and opencv-python: the client's images extra (https://cell-api.readthedocs.io/en/latest/get-started/install/; "
                 f"{e})"
             ) from None
         return cv2.imdecode(np.frombuffer(self.image(camera), np.uint8), cv2.IMREAD_COLOR)
@@ -237,7 +237,7 @@ class Cell:
         state and the calibration's log. mount: "fixed" (a camera fixed in the cell: the gripper holds the board) or
         "tool" (a camera on the gripper: the board lies on the table); None: where its last calibration says, else
         fixed. Plan and Collect move the arm: someone at the emergency stop. The answer: the calibration's last
-        progress (its result after a solve). The camera's view needs the images extra (the guide's Install)."""
+        progress (its result after a solve). The camera's view needs the images extra (the docs' Install page)."""
         from cell_api.wizard import run  # tkinter: loaded only for the window
 
         return run(self, camera, mount)
